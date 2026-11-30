@@ -4529,6 +4529,9 @@ def test_server_mode_needs_exactly_one_login(tmp_path):
     mode = make({"LYREMBED_PROXY_KEY_FILE": str(key)}, allow_hosts=["nas.local", "nas.local:8443"])
     assert mode.proxy_key == "k3y" and mode.login == "proxy" and mode.https
     assert mode.allowed_hosts == {"nas.local:8080", "nas.local:8443", "localhost:8080", "127.0.0.1:8080"}
+    # The proxy's name first, though "localhost" sorts before it: another program reads the first.
+    mode = make({"LYREMBED_PROXY_KEY_FILE": str(key)}, allow_hosts=["localhost:8445", "a.local:9"])
+    assert mode.addresses() == ["localhost:8445", "a.local:9", "127.0.0.1:8080", "localhost:8080"]
     mode = make({"LYREMBED_PASSWORD_FILE": str(password)})
     assert mode.password == "pw" and mode.login == "password" and not mode.https
 

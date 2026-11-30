@@ -1852,7 +1852,7 @@ def serve_network(mode: servermode.ServerMode, start: Path | None = None) -> int
     try:
         # 0.0.0.0 is where it listens, not an address for a browser: the
         # names it answers are (localhost last, it only works on this computer).
-        names = sorted(mode.allowed_hosts, key=lambda h: (h.startswith(("localhost:", "127.0.0.1:")), h))
+        names = mode.addresses()
         ui.info(RUNNING_LINE.format(url=f"{mode.scheme}://{names[0]}/"))
         login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
                  else "lyrembed's own password")
