@@ -262,6 +262,9 @@ class Job:
         self.tally = core.Tally()
         self.stop = threading.Event()
         self.thread: threading.Thread | None = None
+        # The folder it was started on: in server mode, no two runs work on
+        # overlapping folders (Pages.busy).
+        self.folder: Path | None = None
         self._indices = indices
         self._lock = threading.Lock()
 
@@ -407,6 +410,11 @@ class WebSession:
         # Server mode: the folder the page may not leave, and no desktop
         # actions (none of them would reach the person at the browser).
         self.mode: servermode.ServerMode | None = None
+        # Server mode: the pages this one is among (Pages), its address
+        # (/p/<id>/) and when it last heard from its browser.
+        self.hub: Pages | None = None
+        self.page_id = ""
+        self.last_contact = time.monotonic()
 
     def close(self) -> None:
         """Let a bulk run finish its track, then remove the listening copies."""
@@ -859,6 +867,17 @@ class WebSession:
                   romanize: bool | None = None, delete_sidecars: bool = False) -> dict:
         if action not in JOB_LABELS:
             raise ApiError(400, f"Unknown bulk action: {action}")
+        if self.hub is not None:
+            # Server mode: checked and started under the pages' lock, so two
+            # pages can't start on one folder at the same moment.
+            with self.hub.lock:
+                if self.base_dir is not None and (busy := self.hub.busy(self.base_dir, self)):
+                    raise ApiError(409, busy)
+                return self._start_job(action, indices, overwrite, dry_run, romanize, delete_sidecars)
+        return self._start_job(action, indices, overwrite, dry_run, romanize, delete_sidecars)
+
+    def _start_job(self, action: str, indices: list, overwrite: bool, dry_run: bool,
+                   romanize: bool | None, delete_sidecars: bool) -> dict:
         with self.lock:
             if self.job is not None and self.job.running:
                 raise ApiError(409, "A bulk run is still going; stop it or wait for it to finish.")
@@ -884,6 +903,7 @@ class WebSession:
                 sidecars = bool(config.get("settings", "write_sidecar_lrc", False)) or delete_sidecars
                 steps = core.bulk(action, files, self.base_dir, self.cache, backup_root, delete_sidecars=sidecars)
             job = Job(action, len(files), positions, backup_root, dry_run and action in DRY_RUN_JOBS)
+            job.folder = self.base_dir
             job.thread = threading.Thread(target=job.run, args=(steps,), name="lyrembed-bulk", daemon=True)
             self.job = job
             job.thread.start()
@@ -1091,15 +1111,240 @@ class Updates:
         return self.view()
 
 
+# --- server mode: a page per address, runs, the network API -------------------
+# A page that heard nothing from its browser for this long goes (its folder,
+# caches and listening copies), unless a bulk run goes on there.
+PAGE_IDLE = 12 * 3600.0
+MAX_PAGES = 50
+# A finished run stays readable this long, so its caller can ask how it ended.
+RUN_KEEP = 24 * 3600.0
+MAX_RUNS = 100
+API_VERSION = 1
+# As D-Bus Romanize; the romanizers' caches are not built for several threads.
+MAX_ROMANIZE = 200_000
+_ROMANIZE_LOCK = threading.Lock()
+
+
+def _overlap(a: Path, b: Path) -> bool:
+    return a == b or a in b.parents or b in a.parents
+
+
+def _relative(path: Path | None, root: Path) -> str:
+    """A folder as the API names it: relative to the root, "" for the root."""
+    if path is None:
+        return ""
+    try:
+        relative = path.relative_to(root).as_posix()
+    except ValueError:
+        return str(path)
+    return "" if relative == "." else relative
+
+
+class ApiRun:
+    """--auto on a folder, started by a program over the network API: a Job
+    without a page, kept a while after it ends so its caller learns how."""
+
+    def __init__(self, run_id: str, kind: str, folder: Path, job: Job, program: str) -> None:
+        self.id, self.kind, self.folder, self.job, self.program = run_id, kind, folder, job, program
+        self.ended_at: float | None = None
+
+    @property
+    def exit_code(self) -> int | None:
+        """lyrembed's exit codes, as the run would have ended in a terminal."""
+        if self.job.running:
+            return None
+        if self.job.stop.is_set():
+            return 130
+        return 1 if self.job.error or self.job.tally.failed else 0
+
+    def view(self, root: Path, since: int | None = None) -> dict:
+        job = self.job.view(since or 0)
+        view = {"run": self.id, "kind": self.kind, "folder": _relative(self.folder, root), "program": self.program,
+                "running": job["running"], "exitCode": self.exit_code, "dryRun": job["dryRun"],
+                "total": job["total"], "processed": job["processed"], "tally": job["tally"],
+                "current": job["current"], "error": job["error"]}
+        if since is not None:
+            view.update(rows=job["rows"], count=job["count"])
+        return view
+
+
+class Pages:
+    """Server mode's pages and runs. Each page is a WebSession of its own at
+    /p/<id>/, so two devices don't share one folder; a page comes from "/"
+    or from the API and goes after PAGE_IDLE without contact. No two bulk
+    runs (a page's or the API's) work on overlapping folders."""
+
+    def __init__(self, mode: servermode.ServerMode) -> None:
+        self.mode = mode
+        self.lock = threading.RLock()
+        self.pages: dict[str, WebSession] = {}
+        self.runs: dict[str, ApiRun] = {}
+        # The folder new pages open on (the command line's path), else the picker.
+        self.start: Path | None = None
+
+    @staticmethod
+    def _new_id(taken: dict) -> str:
+        while (new := secrets.token_urlsafe(9)) in taken:
+            pass
+        return new
+
+    def new_page(self, folder: Path | None = None, return_url: str = "", return_name: str = "",
+                 strict: bool = False) -> WebSession:
+        """A new page; *strict*: an unusable folder is the caller's error
+        (the API's), not a note above the picker."""
+        session = WebSession(None, [], tagging.MetadataCache())
+        session.mode, session.hub = self.mode, self
+        session.return_url, session.return_name = return_url, return_name
+        folder = folder if folder is not None else self.start
+        if folder is not None:
+            try:
+                session._enter_folder(str(folder))
+            except ApiError as exc:
+                if strict:
+                    raise
+                session.problem = exc.message
+        with self.lock:
+            session.page_id = self._new_id(self.pages)
+            self.pages[session.page_id] = session
+            self._trim()
+        return session
+
+    def page(self, page_id: str) -> WebSession | None:
+        with self.lock:
+            session = self.pages.get(page_id)
+        if session is not None:
+            session.last_contact = time.monotonic()
+        return session
+
+    def page_on(self, folder: Path) -> WebSession | None:
+        """A page already open on *folder* (the API shows it again)."""
+        with self.lock:
+            return next((s for s in self.pages.values() if s.base_dir == folder), None)
+
+    def end_page(self, session: WebSession) -> None:
+        """Done on a page another program opened: it goes, after its run's track."""
+        with self.lock:
+            self.pages.pop(session.page_id, None)
+        session.close()
+
+    def busy(self, folder: Path, owner: WebSession | None) -> str:
+        """Why no run may start on *folder* now, or ""."""
+        with self.lock:
+            for session in self.pages.values():
+                job = session.job
+                if session is not owner and job is not None and job.running and job.folder is not None \
+                        and _overlap(job.folder, folder):
+                    return f"A bulk run on another page is working on {job.folder}; wait for it to finish."
+            for run in self.runs.values():
+                if run.job.running and _overlap(run.folder, folder):
+                    return f"Run {run.id} ({run.program}) is working on {run.folder}; wait for it to finish."
+        return ""
+
+    def start_run(self, kind: str, folder: Path, program: str, romanize: bool | None, overwrite: bool,
+                  dry_run: bool) -> ApiRun:
+        """--auto (or --auto --isrc) on *folder*, inside the root."""
+        files, problem = core.check_music_directory(folder)
+        if problem is not None:
+            raise ApiError(400, problem.message)
+        cache = tagging.MetadataCache()
+        files = core.sort_files([f for f in files if self.mode.is_inside(f)], cache)
+        with self.lock:
+            if busy := self.busy(folder, None):
+                raise ApiError(409, busy)
+            if kind == "isrc":
+                backup_root = None
+                steps = core.isrcs(files, cache, dry_run)
+            else:
+                backup_root = core.backup_directory() if overwrite and not dry_run else None
+                steps = core.batch(files, folder, cache, overwrite, dry_run, backup_root, romanize)
+            job = Job(kind, len(files), {}, backup_root, dry_run)
+            job.folder = folder
+            run = ApiRun(self._new_id(self.runs), kind, folder, job, program)
+            self.runs[run.id] = run
+            job.thread = threading.Thread(target=job.run, args=(steps,), name="lyrembed-api-run", daemon=True)
+            job.thread.start()
+        return run
+
+    def _trim(self) -> None:
+        # Under self.lock: too many pages, the one idle longest goes first.
+        while len(self.pages) > MAX_PAGES:
+            idle = [s for s in self.pages.values() if not (s.job is not None and s.job.running)]
+            if not idle:
+                return
+            oldest = min(idle, key=lambda s: s.last_contact)
+            self.pages.pop(oldest.page_id)
+            threading.Thread(target=oldest.close, name="lyrembed-page-close", daemon=True).start()
+
+    def sweep(self, now: float | None = None) -> None:
+        """Drop pages nobody uses and runs that ended long ago."""
+        now = time.monotonic() if now is None else now
+        gone = []
+        with self.lock:
+            for page_id, session in list(self.pages.items()):
+                running = session.job is not None and session.job.running
+                if not running and now - session.last_contact > PAGE_IDLE:
+                    gone.append(self.pages.pop(page_id))
+            for run in self.runs.values():
+                if not run.job.running and run.ended_at is None:
+                    run.ended_at = now
+            for run in sorted((r for r in self.runs.values() if r.ended_at is not None), key=lambda r: r.ended_at):
+                if now - run.ended_at > RUN_KEEP or len(self.runs) > MAX_RUNS:
+                    del self.runs[run.id]
+        for session in gone:
+            session.close()
+
+    def close(self) -> None:
+        """lyrembed ends: every run finishes its current track."""
+        with self.lock:
+            runs, pages = list(self.runs.values()), list(self.pages.values())
+        for run in runs:
+            run.job.stop.set()
+        for run in runs:
+            if run.job.thread is not None:
+                run.job.thread.join(timeout=120)
+        for session in pages:
+            session.close()
+
+
+def api_info(mode: servermode.ServerMode) -> dict:
+    """GET /api/v1/info: D-Bus GetInfo's answer, the root as the music folder."""
+    return {
+        "version": config.__version__,
+        "apiVersion": API_VERSION,
+        "musicFolder": str(mode.root),
+        "romanizationLayout": str(config.get("settings", "romanization_layout", "") or ""),
+        "maxFileCount": core.max_file_count(),
+        "romanizes": [key for key in ("ko", "ja", "zh", "any") if text.ROMANIZERS[key][1]()],
+    }
+
+
+def api_romanize(body: dict) -> dict:
+    """POST /api/v1/romanize: romanize --stdio's answer for one request."""
+    lyrics, hint = body.get("lyrics"), body.get("han_hint")
+    if not isinstance(lyrics, str):
+        raise ApiError(400, 'Expected {"lyrics": "...", "han_hint": "ja" | "zh" | null}.')
+    if hint not in (None, "", "ja", "zh"):
+        raise ApiError(400, f'han_hint is "ja", "zh" or null, not {hint!r}.')
+    if len(lyrics) > MAX_ROMANIZE:
+        raise ApiError(413, f"Lyrics of {len(lyrics)} characters; at most {MAX_ROMANIZE} are romanized.")
+    with _ROMANIZE_LOCK:
+        result, language, reason = core.romanize_for_display(lyrics, hint or None)
+    return {"lyrics": result, "language": language, "reason": reason}
+
+
 # --- HTTP --------------------------------------------------------------------
 _TRACK_ROUTE = re.compile(r"^/api/tracks/(\d+)(?:/(search|save|delete|extract))?$")
 # What only a lyrembed on this computer can do: nothing in server mode.
 _DESKTOP_ONLY = {"/api/quit", "/api/update", "/api/update/check", "/api/update/install",
                  "/api/update/restart", "/api/picard", "/api/import"}
 # What the login page needs before anyone has logged in (server mode, own password).
-_LOGIN_FILES = {"login.html", "login.js", "base.css", "logo.svg"}
+_LOGIN_FILES = {"login.html", "login.js", "base.css", "style.css", "logo.svg"}
 _AUDIO_ROUTE = re.compile(r"^/api/tracks/(\d+)/audio$")
 _COVER_ROUTE = re.compile(r"^/api/tracks/(\d+)/cover$")
+_PAGE_ROUTE = re.compile(r"^/p/([A-Za-z0-9_-]{6,32})(/.*)$")
+_API_PATH = re.compile(r"^(?:/p/[A-Za-z0-9_-]+)?/api/")
+_V1_PAGE = re.compile(r"^/api/v1/pages/([A-Za-z0-9_-]+)$")
+_V1_RUN = re.compile(r"^/api/v1/runs/([A-Za-z0-9_-]+)(/stop)?$")
 
 
 class _Server(ThreadingHTTPServer):
@@ -1113,6 +1358,7 @@ class _Server(ThreadingHTTPServer):
             self.address_family = socket.AF_INET6
         super().__init__((mode.host, mode.port) if mode is not None else ("127.0.0.1", port), _Handler)
         self.session = session
+        self.pages = Pages(mode) if mode is not None else None
         self.token = token
         self.stop = threading.Event()
         self.last_contact: float | None = None
@@ -1234,6 +1480,10 @@ class _Handler(BaseHTTPRequestHandler):
                 # Every request, the static files too: nothing is served around the proxy.
                 raise ApiError(403, "Open lyrembed through the home network's login.")
             url = urlsplit(self.path)
+            if mode is not None and url.path.startswith("/api/v1/"):
+                # Programs: their key, no cookie, no Origin (they send none).
+                self._api_v1(method, url.path, parse_qs(url.query))
+                return
             if method == "GET" and url.path == "/":
                 self._index(url.query)
                 return
@@ -1250,42 +1500,61 @@ class _Handler(BaseHTTPRequestHandler):
             if method == "GET" and url.path.startswith("/static/"):
                 self._static(url.path[len("/static/"):])
                 return
-            if not url.path.startswith("/api/"):
+            session, path = self.server.session, url.path
+            if mode is not None:
+                # Each page has its address, /p/<id>/, and its API below it.
+                page = _PAGE_ROUTE.match(url.path)
+                if page is None:
+                    if self.server.logins is not None and method == "POST" and url.path == "/api/logout":
+                        self._check_origin()
+                        self._logout()
+                        return
+                    raise ApiError(404, "Not found.")
+                session, path = self.server.pages.page(page.group(1)), page.group(2)
+                if method == "GET" and path == "/":
+                    if session is None:   # gone after a long while: a new page
+                        self._send(303, b"", "text/plain", {"Location": "/"})
+                    else:
+                        self._static("index.html")
+                    return
+                if session is None:
+                    raise ApiError(404, "This page has ended; open lyrembed again.")
+                if path in _DESKTOP_ONLY and not (path == "/api/quit" and session.return_url):
+                    raise ApiError(404, "Not available when lyrembed runs as a server.")
+            if not path.startswith("/api/"):
                 raise ApiError(404, "Not found.")
-            if mode is not None and url.path in _DESKTOP_ONLY:
-                raise ApiError(404, "Not available when lyrembed runs as a server.")
-            if self.server.logins is not None and method == "POST" and url.path == "/api/logout":
-                self._check_origin()
-                self._logout()
-                return
-            audio = _AUDIO_ROUTE.match(url.path) if method == "GET" else None
+            audio = _AUDIO_ROUTE.match(path) if method == "GET" else None
             if audio:
                 self.server.contact()
-                self._audio(int(audio.group(1)))
+                self._audio(session, int(audio.group(1)))
                 return
-            cover = _COVER_ROUTE.match(url.path) if method == "GET" else None
+            cover = _COVER_ROUTE.match(path) if method == "GET" else None
             if cover:
-                data, content_type = self.server.session.cover(int(cover.group(1)))
+                data, content_type = session.cover(int(cover.group(1)))
                 # The page asks with ?v=<cover id>, so a changed cover is a new address.
                 self._send(200, data, content_type, cache="private, max-age=86400")
                 return
             if method == "POST":
                 self._check_origin()
-            body = self._body(json_required=url.path != "/api/closing") if method == "POST" else {}
+            body = self._body(json_required=path != "/api/closing") if method == "POST" else {}
             self.server.contact()
-            self._send_json(200, self._api(method, url.path, parse_qs(url.query), body))
+            self._send_json(200, self._api(session, method, path, parse_qs(url.query), body))
             # Only once the answer is out: stopping first could end the
             # program while the answer is still being written.
-            if url.path == "/api/closing":
+            if path == "/api/closing":
                 self.server.closing_at = time.monotonic()
-            elif url.path == "/api/quit" or (url.path == "/api/update/restart"
-                                              and self.server.session.restart_requested):
+            elif mode is not None and path == "/api/quit":
+                # Done on a page another program opened: that page goes, lyrembed stays.
+                threading.Thread(target=self.server.pages.end_page, args=(session,),
+                                 name="lyrembed-page-done", daemon=True).start()
+            elif path == "/api/quit" or (path == "/api/update/restart" and session.restart_requested):
                 self.wfile.flush()
                 self.server.stop.set()
         except (BrokenPipeError, ConnectionResetError):
             return  # the page went away mid-answer (a closed tab, a reload)
         except ApiError as exc:
-            if self.path.startswith("/api/"):
+            # The page reads the reason from JSON, also below a page's own address.
+            if _API_PATH.match(self.path):
                 self._send_json(exc.status, {"error": exc.message})
             else:
                 self._send_text(exc.status, exc.message)
@@ -1313,10 +1582,113 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(200, b'{"ok": true}', "application/json; charset=utf-8", {
             "Set-Cookie": f"{cookie_name(self.server.port)}=;{self.server.mode.cookie_flags()[1:]}; Max-Age=0"})
 
+    # the network API (server mode)
+    def _api_v1(self, method: str, path: str, query: dict) -> None:
+        mode = self.server.mode
+        assert mode is not None
+        if mode.api_keys is None:
+            raise ApiError(404, "The network API is off: it needs LYREMBED_API_KEYS_FILE.")
+        scheme, _, given = self.headers.get("Authorization", "").partition(" ")
+        program = mode.api_keys.name(given.strip()) if scheme.lower() == "bearer" else None
+        if program is None:
+            self._send(401, b'{"error": "A program key is needed: Authorization: Bearer <key>."}',
+                       "application/json; charset=utf-8", {"WWW-Authenticate": "Bearer"})
+            return
+        body = self._body(json_required=True) if method == "POST" else {}
+        self._send_json(200, self._v1(method, path, query, body, program))
+
+    def _page_url(self, page_id: str) -> str:
+        # The address the caller used (an allowed name, checked above), so
+        # the browser goes through the same proxy.
+        assert self.server.mode is not None
+        return f"{self.server.mode.scheme}://{self.headers.get('Host', '')}/p/{page_id}/"
+
+    def _v1_folder(self, raw) -> Path:
+        assert self.server.mode is not None
+        if not isinstance(raw, str):
+            raise ApiError(400, "folder is a path relative to the music folder, such as \"Artist/Album\".")
+        try:
+            return self.server.mode.relative(raw)
+        except servermode.OutsideRoot as exc:
+            raise ApiError(403, str(exc)) from exc
+
+    def _page_view(self, session: WebSession) -> dict:
+        assert self.server.mode is not None
+        job = session.job
+        return {"page": session.page_id, "url": self._page_url(session.page_id),
+                "folder": _relative(session.base_dir, self.server.mode.root),
+                "bulkRun": bool(job is not None and job.running), "returnUrl": session.return_url}
+
+    def _v1(self, method: str, path: str, query: dict, body: dict, program: str):
+        pages, mode = self.server.pages, self.server.mode
+        assert pages is not None and mode is not None
+        if method == "GET" and path == "/api/v1/info":
+            return api_info(mode)
+        if method == "GET" and path == "/api/v1/aliases":
+            return {"groups": [list(group) for group in config.alias_groups()]}
+        if method == "POST" and path == "/api/v1/romanize":
+            return api_romanize(body)
+        if method == "POST" and path == "/api/v1/pages":
+            folder = body.get("folder", "")
+            resolved = self._v1_folder(folder) if folder else None
+            back, name = body.get("returnUrl") or "", body.get("returnName") or ""
+            if not isinstance(back, str) or not isinstance(name, str) or (back and not mode.return_ok(back)):
+                raise ApiError(400, "returnUrl must be a page on the caller's computer (http://127.0.0.1:PORT/) "
+                                    "or one given with --allow-return.")
+            if name and not back:
+                raise ApiError(400, "returnName only applies together with returnUrl.")
+            session = pages.page_on(resolved) if resolved is not None else None
+            if session is None:
+                session = pages.new_page(resolved, back, name, strict=True)
+            elif back:
+                session.return_url, session.return_name = back, name
+            return self._page_view(session)
+        if method == "GET" and path == "/api/v1/pages":
+            with pages.lock:
+                listed = list(pages.pages.values())
+            return {"pages": [self._page_view(s) for s in listed]}
+        if (match := _V1_PAGE.match(path)) and method == "GET":
+            with pages.lock:
+                session = pages.pages.get(match.group(1))
+            if session is None:
+                raise ApiError(404, "There is no such page (any more): it was done or closed.")
+            return self._page_view(session)
+        if method == "POST" and path == "/api/v1/runs":
+            isrc, romanize = bool(body.get("isrc")), body.get("romanize")
+            overwrite, dry_run = bool(body.get("overwrite")), bool(body.get("dryRun"))
+            if romanize is not None and not isinstance(romanize, bool):
+                raise ApiError(400, "romanize is true, false or left out (the setting auto_romanize).")
+            if isrc and (overwrite or romanize is not None):
+                raise ApiError(400, "overwrite and romanize are about lyrics; an ISRC run never replaces an ISRC.")
+            folder = self._v1_folder(body.get("folder", ""))
+            run = pages.start_run("isrc" if isrc else "fetch", folder, program, romanize, overwrite, dry_run)
+            return run.view(mode.root)
+        if method == "GET" and path == "/api/v1/runs":
+            with pages.lock:
+                runs = list(pages.runs.values())
+            return {"runs": [run.view(mode.root) for run in runs]}
+        if match := _V1_RUN.match(path):
+            with pages.lock:
+                run = pages.runs.get(match.group(1))
+            if run is None:
+                raise ApiError(404, "There is no such run (any more).")
+            if method == "POST" and match.group(2):
+                run.job.stop.set()
+                return run.view(mode.root)
+            if method == "GET" and not match.group(2):
+                since = (query.get("since") or ["0"])[0]
+                return run.view(mode.root, int(since) if since.isdigit() else 0)
+        raise ApiError(404, "Not found.")
+
     def _index(self, query: str) -> None:
         if self.server.mode is not None:
-            # No token in addresses: the proxy's login or the login page.
-            self._static("index.html" if self._authorized() else "login.html")
+            # No token in addresses: the proxy's login or the login page;
+            # then a page of its own for this visit.
+            if not self._authorized():
+                self._static("login.html")
+                return
+            session = self.server.pages.new_page()
+            self._send(303, b"", "text/plain", {"Location": f"/p/{session.page_id}/"})
             return
         given = (parse_qs(query).get("token") or [""])[0]
         if given and hmac.compare_digest(given.encode(), self.server.token.encode()):
@@ -1340,9 +1712,9 @@ class _Handler(BaseHTTPRequestHandler):
         headers = {"Content-Security-Policy": _CSP} if target.suffix == ".html" else None
         self._send(200, target.read_bytes(), content_type, headers)
 
-    def _audio(self, index: int) -> None:
+    def _audio(self, session: WebSession, index: int) -> None:
         """Serve a track with byte ranges: without them a browser cannot seek."""
-        path, content_type = self.server.session.audio(index)
+        path, content_type = session.audio(index)
         try:
             size = path.stat().st_size
         except OSError as exc:
@@ -1386,8 +1758,7 @@ class _Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError):
             pass  # the browser dropped the request, as it does on every seek
 
-    def _api(self, method: str, path: str, query: dict, body: dict):
-        session = self.server.session
+    def _api(self, session: WebSession, method: str, path: str, query: dict, body: dict):
         if method == "GET" and path == "/api/library":
             return session.library()
         if method == "GET" and path == "/api/folders":
@@ -1465,11 +1836,13 @@ class _Handler(BaseHTTPRequestHandler):
 RUNNING_LINE = "lyrembed is running at {url}"
 
 
-def serve_network(session: WebSession, mode: servermode.ServerMode) -> int:
+def serve_network(mode: servermode.ServerMode, start: Path | None = None) -> int:
     """Server mode: answer the home network until Ctrl+C (a container's stop
-    signal). The page closing ends nothing; a bulk run goes on without it."""
-    session.mode = mode
-    server = _Server(session, "", mode=mode)
+    signal). Every visit gets a page of its own; closing it ends nothing,
+    and a bulk run goes on without it. *start*: the folder new pages open."""
+    server = _Server(None, "", mode=mode)
+    assert server.pages is not None
+    server.pages.start = start
     thread = threading.Thread(target=server.serve_forever, name="lyrembed-web", daemon=True)
     thread.start()
     try:
@@ -1479,15 +1852,23 @@ def serve_network(session: WebSession, mode: servermode.ServerMode) -> int:
                  else "lyrembed's own password")
         ui.info(f"Server mode: the page answers {', '.join(sorted(mode.allowed_hosts))}, behind {login}.")
         ui.info(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
+        if mode.api_keys is not None:
+            ui.info(f"The network API (/api/v1/) takes the program keys in {mode.api_keys.path}.")
         sys.stdout.flush()
+        ticks = 0
         while not server.stop.wait(1.0):
-            pass
+            ticks += 1
+            if ticks % 60 == 0:
+                server.pages.sweep()
     finally:
-        if session.job is not None and session.job.running:
-            ui.info("Finishing the current track of the bulk run...")
+        with server.pages.lock:
+            running = any(s.job is not None and s.job.running for s in server.pages.pages.values()) or \
+                any(r.job.running for r in server.pages.runs.values())
+        if running:
+            ui.info("Finishing the current track of the bulk runs...")
         server.shutdown()
         server.server_close()
-        session.close()
+        server.pages.close()
     return 0
 
 

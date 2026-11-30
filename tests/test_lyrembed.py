@@ -4450,11 +4450,14 @@ def library_root(tmp_path):
 
 
 def _start(mode, root=None):
-    session = web.WebSession(None, [], tagging.MetadataCache())
-    session.mode = mode
-    server = web._Server(session, "", mode=mode)
+    server = web._Server(None, "", mode=mode)
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     return server
+
+
+def _page(server) -> str:
+    """A new page's address prefix, as a visit to "/" makes one."""
+    return f"/p/{server.pages.new_page().page_id}"
 
 
 @pytest.fixture
@@ -4570,66 +4573,75 @@ def test_server_mode_return_pages():
 
 # behind the proxy
 def test_server_mode_refuses_everything_without_the_proxy_key(proxied_server):
-    for path in ("/", "/static/app.js", "/static/login.html", "/api/library"):
+    page = _page(proxied_server)
+    for path in ("/", "/static/app.js", "/static/login.html", f"{page}/", f"{page}/api/library", "/api/v1/info"):
         for key in ("", "wrong"):
             response, _ = _net(proxied_server, "GET", path, key=key)
             assert response.status == 403, (path, key)
-    response, page = _net(proxied_server, "GET", "/")
-    assert response.status == 200 and b"/static/app.js" in page
+    response, _ = _net(proxied_server, "GET", "/")
+    location = response.getheader("Location")
+    assert response.status == 303 and re.fullmatch(r"/p/[A-Za-z0-9_-]+/", location)
+    response, html = _net(proxied_server, "GET", location)
+    assert response.status == 200 and b"/static/app.js" in html
     response, _ = _net(proxied_server, "GET", "/static/app.js")
     assert response.status == 200
 
 
 def test_server_mode_keeps_the_host_and_origin_checks(proxied_server):
-    response, _ = _net(proxied_server, "GET", "/api/library", headers={"Host": "evil.example:8443"})
+    page = _page(proxied_server)
+    response, _ = _net(proxied_server, "GET", f"{page}/api/library", headers={"Host": "evil.example:8443"})
     assert response.status == 400
-    response, _ = _net(proxied_server, "POST", "/api/inspect", {"lyrics": "x"},
+    response, _ = _net(proxied_server, "POST", f"{page}/api/inspect", {"lyrics": "x"},
                        headers={"Origin": "http://nas.example:8443"})   # the proxy speaks HTTPS
     assert response.status == 403
-    response, _ = _net(proxied_server, "POST", "/api/inspect", {"lyrics": "x"},
+    response, _ = _net(proxied_server, "POST", f"{page}/api/inspect", {"lyrics": "x"},
                        headers={"Origin": "https://evil.example"})
     assert response.status == 403
-    response, _ = _net(proxied_server, "POST", "/api/inspect", {"lyrics": "x"})
+    response, _ = _net(proxied_server, "POST", f"{page}/api/inspect", {"lyrics": "x"})
     assert response.status == 200
 
 
 def test_server_mode_has_no_desktop_actions(proxied_server):
+    page = _page(proxied_server)
     for method, path in (("POST", "/api/quit"), ("GET", "/api/update"), ("POST", "/api/update/check"),
                          ("POST", "/api/update/install"), ("POST", "/api/update/restart"),
                          ("POST", "/api/picard"), ("POST", "/api/import")):
-        response, _ = _net(proxied_server, method, path, {} if method == "POST" else None)
-        assert response.status == 404, path
+        for prefix in ("", page):
+            response, _ = _net(proxied_server, method, prefix + path, {} if method == "POST" else None)
+            assert response.status == 404, prefix + path
     assert not proxied_server.stop.is_set()
-    response, data = _net(proxied_server, "GET", "/api/library")
+    response, data = _net(proxied_server, "GET", f"{page}/api/library")
     library = json.loads(data)
     assert library["server"] == {"logout": False} and not library["picard"] and not library["cdport"]
-    response, data = _net(proxied_server, "POST", "/api/ping", {})
+    response, data = _net(proxied_server, "POST", f"{page}/api/ping", {})
     assert json.loads(data) == {"ok": True}
-    assert not web.wants_update_check(proxied_server.session)
+    assert not web.wants_update_check(proxied_server.pages.new_page())
 
 
 def test_server_mode_page_stays_inside_the_root(proxied_server, library_root):
-    response, data = _net(proxied_server, "GET", "/api/folders")
+    page = _page(proxied_server)
+    response, data = _net(proxied_server, "GET", f"{page}/api/folders")
     listing = json.loads(data)
     assert listing["path"] == str(library_root.resolve()) and listing["parent"] == ""
     assert listing["home"] == str(library_root.resolve())
     assert [d["name"] for d in listing["dirs"]] == ["Artist"]
     (library_root / "escape").symlink_to(library_root.parent / "Private")
     for outside in (str(library_root.parent), str(library_root / ".." / "Private"), str(library_root / "escape"), "/"):
-        response, _ = _net(proxied_server, "GET", f"/api/folders?path={outside}")
+        response, _ = _net(proxied_server, "GET", f"{page}/api/folders?path={outside}")
         assert response.status == 403, outside
-        response, _ = _net(proxied_server, "POST", "/api/folder", {"path": outside})
+        response, _ = _net(proxied_server, "POST", f"{page}/api/folder", {"path": outside})
         assert response.status == 403, outside
-    response, data = _net(proxied_server, "POST", "/api/folder", {"path": str(library_root / "Artist" / "Album")})
+    response, data = _net(proxied_server, "POST", f"{page}/api/folder",
+                          {"path": str(library_root / "Artist" / "Album")})
     assert response.status == 200 and [t["file"] for t in json.loads(data)["tracks"]] == ["01 Song.flac"]
-    response, data = _net(proxied_server, "GET", "/api/folders")
+    response, data = _net(proxied_server, "GET", f"{page}/api/folders")
     assert json.loads(data)["path"] == str((library_root / "Artist").resolve())
 
 
 def test_server_mode_skips_tracks_linked_from_outside(proxied_server, library_root):
     album = library_root / "Artist" / "Album"
     (album / "02 Linked.flac").symlink_to(library_root.parent / "Private" / "secret.flac")
-    response, data = _net(proxied_server, "POST", "/api/folder", {"path": str(album)})
+    response, data = _net(proxied_server, "POST", f"{_page(proxied_server)}/api/folder", {"path": str(album)})
     assert [t["file"] for t in json.loads(data)["tracks"]] == ["01 Song.flac"]
 
 
@@ -4637,7 +4649,7 @@ def test_server_mode_skips_tracks_linked_from_outside(proxied_server, library_ro
 def test_server_mode_password_login(password_server):
     response, page = _net(password_server, "GET", "/", key="")
     assert response.status == 200 and b"login.js" in page and b"app.js" not in page
-    for name in ("login.js", "base.css", "logo.svg"):
+    for name in ("login.js", "base.css", "style.css", "logo.svg"):
         response, _ = _net(password_server, "GET", f"/static/{name}", key="")
         assert response.status == 200, name
     response, _ = _net(password_server, "GET", "/static/app.js", key="")
@@ -4654,13 +4666,15 @@ def test_server_mode_password_login(password_server):
     assert response.status == 200 and "HttpOnly" in set_cookie and "SameSite=Strict" in set_cookie
     assert "Secure" not in set_cookie and "secret word" not in set_cookie
     cookie = set_cookie.split(";")[0]
-    response, page = _net(password_server, "GET", "/", key="", cookie=cookie)
-    assert response.status == 200 and b"/static/app.js" in page
-    response, data = _net(password_server, "GET", "/api/library", key="", cookie=cookie)
+    response, _ = _net(password_server, "GET", "/", key="", cookie=cookie)
+    page = response.getheader("Location").rstrip("/")
+    response, html = _net(password_server, "GET", f"{page}/", key="", cookie=cookie)
+    assert response.status == 200 and b"/static/app.js" in html
+    response, data = _net(password_server, "GET", f"{page}/api/library", key="", cookie=cookie)
     assert json.loads(data)["server"] == {"logout": True}
     response, _ = _net(password_server, "POST", "/api/logout", {}, key="", cookie=cookie)
     assert response.status == 200 and "Max-Age=0" in response.getheader("Set-Cookie")
-    response, _ = _net(password_server, "GET", "/api/library", key="", cookie=cookie)
+    response, _ = _net(password_server, "GET", f"{page}/api/library", key="", cookie=cookie)
     assert response.status == 403
 
 
@@ -4712,20 +4726,234 @@ def test_server_mode_runs_on_when_the_page_closes(cfg, library_root, monkeypatch
         made.append(real(*args, **kwargs))
         return made[-1]
     monkeypatch.setattr(web, "_Server", capture)
-    session = web.WebSession(None, [], tagging.MetadataCache())
     result = []
-    thread = threading.Thread(target=lambda: result.append(web.serve_network(session, _mode(library_root))),
+    thread = threading.Thread(target=lambda: result.append(web.serve_network(_mode(library_root))),
                               daemon=True)
     thread.start()
     deadline = time.monotonic() + 5
     while not made and time.monotonic() < deadline:
         time.sleep(0.05)
     server = made[0]
-    _net(server, "POST", "/api/closing", {})
+    _net(server, "POST", f"{_page(server)}/api/closing", {})
     server.closing_at = time.monotonic() - web.CLOSE_GRACE - 5
     server.last_contact = time.monotonic() - web.HEARTBEAT_TIMEOUT - 5
     time.sleep(1.5)
-    assert thread.is_alive() and session.mode is not None
+    assert thread.is_alive()
     server.stop.set()
     thread.join(5)
     assert result == [0]
+
+
+# server mode: a page per address, and the network API
+API_KEY = "0123456789abcdef-cdport"
+
+
+@pytest.fixture
+def api_server(cfg, library_root, tmp_path):
+    keys = tmp_path / "api-keys"
+    keys.write_text(f"# programs that may use the API\ncdport {API_KEY}\n")
+    server = _start(_mode(library_root, api_keys=servermode.ProgramKeys(keys)))
+    yield server
+    server.shutdown()
+    server.server_close()
+    server.pages.close()
+
+
+def _v1(server, method, path, body=None, key=API_KEY, **kwargs):
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    response, data = _net(server, method, path, body, headers=headers, **kwargs)
+    return response, json.loads(data) if data else None
+
+
+@pytest.fixture
+def fake_batch(monkeypatch):
+    """core.batch without providers: each track waits for the gate, then is done."""
+    gate, calls = threading.Event(), []
+
+    def batch(files, base_dir, cache, overwrite, dry_run, backup_root, romanize):
+        calls.append({"files": files, "base_dir": base_dir, "overwrite": overwrite, "dry_run": dry_run,
+                      "romanize": romanize})
+        for path in files:
+            yield core.Searching(prefix=path.name)
+            gate.wait(5)
+            yield core.Outcome(prefix=path.name, path=path, result="planned" if dry_run else "done", message="ok")
+    monkeypatch.setattr(core, "batch", batch)
+    return gate, calls
+
+
+def _until(check, seconds=5.0):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        if (value := check()):
+            return value
+        time.sleep(0.05)
+    return check()
+
+
+def test_server_mode_pages_are_separate(proxied_server, library_root):
+    one, two = _page(proxied_server), _page(proxied_server)
+    assert one != two
+    _net(proxied_server, "POST", f"{one}/api/folder", {"path": str(library_root / "Artist" / "Album")})
+    assert json.loads(_net(proxied_server, "GET", f"{one}/api/library")[1])["name"] == "Album"
+    assert json.loads(_net(proxied_server, "GET", f"{two}/api/library")[1])["folder"] == ""
+
+
+def test_server_mode_unknown_page_starts_a_new_one(proxied_server):
+    response, _ = _net(proxied_server, "GET", "/p/gone12345/")
+    assert response.status == 303 and response.getheader("Location") == "/"
+    response, data = _net(proxied_server, "GET", "/p/gone12345/api/library")
+    assert response.status == 404 and "open lyrembed again" in json.loads(data)["error"]   # JSON for the page
+
+
+def test_api_needs_a_program_key(api_server, proxied_server):
+    for key in ("", "wrong-key-of-some-length"):
+        response, _ = _v1(api_server, "GET", "/api/v1/info", key=key)
+        assert response.status == 401 and response.getheader("WWW-Authenticate") == "Bearer"
+    response, _ = _net(api_server, "GET", "/api/v1/info", headers={"Authorization": f"Bearer {API_KEY}"}, key="")
+    assert response.status == 403                     # behind the proxy, its key too
+    response, _ = _v1(proxied_server, "GET", "/api/v1/info")
+    assert response.status == 404                     # no keys file: no API
+
+
+def test_api_and_page_keep_their_own_logins(cfg, library_root, tmp_path):
+    keys = tmp_path / "api-keys"
+    keys.write_text(f"cdport {API_KEY}\n")
+    server = _start(_mode(library_root, proxy_key="", password="pw", api_keys=servermode.ProgramKeys(keys)))
+    try:
+        response, info = _v1(server, "GET", "/api/v1/info", key=API_KEY)
+        assert response.status == 200 and info["apiVersion"] == 1      # no cookie needed
+        page = _page(server)
+        response, _ = _net(server, "GET", f"{page}/api/library", key="",
+                           headers={"Authorization": f"Bearer {API_KEY}"})
+        assert response.status == 403                                  # the page takes no key
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_api_info_aliases_and_romanize(api_server, library_root):
+    response, info = _v1(api_server, "GET", "/api/v1/info")
+    assert response.status == 200
+    assert info["musicFolder"] == str(library_root.resolve()) and info["version"] == config.__version__
+    assert info["apiVersion"] == web.API_VERSION and isinstance(info["romanizes"], list)
+    response, aliases = _v1(api_server, "GET", "/api/v1/aliases")
+    assert response.status == 200 and all(isinstance(group, list) for group in aliases["groups"])
+    response, answer = _v1(api_server, "POST", "/api/v1/romanize", {"lyrics": "[00:01.00]hello", "han_hint": None})
+    assert response.status == 200 and answer["lyrics"] is None and answer["reason"]
+    for bad in ({"lyrics": 5}, {"lyrics": "x", "han_hint": "ko"}):
+        response, _ = _v1(api_server, "POST", "/api/v1/romanize", bad)
+        assert response.status == 400, bad
+
+
+def test_api_opens_pages_inside_the_root(api_server, library_root):
+    response, page = _v1(api_server, "POST", "/api/v1/pages", {"folder": "Artist/Album"})
+    assert response.status == 200 and page["folder"] == "Artist/Album"
+    assert page["url"] == f"https://{NAS}/p/{page['page']}/"
+    response, again = _v1(api_server, "POST", "/api/v1/pages", {"folder": "Artist/Album"})
+    assert again["page"] == page["page"]                     # shown again, not opened twice
+    response, listed = _v1(api_server, "GET", "/api/v1/pages")
+    assert [p["page"] for p in listed["pages"]] == [page["page"]]
+    library = json.loads(_net(api_server, "GET", f"/p/{page['page']}/api/library")[1])
+    assert library["name"] == "Album" and [t["file"] for t in library["tracks"]] == ["01 Song.flac"]
+    for folder in ("../Private", str(library_root.parent / "Private"), "/etc"):
+        response, _ = _v1(api_server, "POST", "/api/v1/pages", {"folder": folder})
+        assert response.status == 403, folder
+    (library_root / "Empty").mkdir()
+    response, _ = _v1(api_server, "POST", "/api/v1/pages", {"folder": "Empty"})
+    assert response.status == 400
+
+
+def test_api_page_goes_back_to_the_caller(api_server):
+    response, _ = _v1(api_server, "POST", "/api/v1/pages", {"folder": "Artist/Album",
+                                                            "returnUrl": "https://evil.example/"})
+    assert response.status == 400
+    back = "http://127.0.0.1:8000/"
+    response, page = _v1(api_server, "POST", "/api/v1/pages", {"folder": "Artist/Album", "returnUrl": back,
+                                                               "returnName": "cdport"})
+    prefix = f"/p/{page['page']}"
+    library = json.loads(_net(api_server, "GET", f"{prefix}/api/library")[1])
+    assert library["returnUrl"] == back and library["returnName"] == "cdport"
+    response, _ = _net(api_server, "POST", f"{prefix}/api/quit", {})   # Done: this page ends, lyrembed doesn't
+    assert response.status == 200 and not api_server.stop.is_set()
+    assert _until(lambda: _v1(api_server, "GET", f"/api/v1/pages/{page['page']}")[0].status == 404)
+    plain = _page(api_server)
+    response, _ = _net(api_server, "POST", f"{plain}/api/quit", {})     # a page without a caller has no Done
+    assert response.status == 404
+
+
+def test_api_runs_fetch_lyrics(api_server, fake_batch, library_root):
+    gate, calls = fake_batch
+    response, run = _v1(api_server, "POST", "/api/v1/runs", {"folder": "Artist/Album", "dryRun": True})
+    assert response.status == 200 and run["running"] and run["exitCode"] is None and run["program"] == "cdport"
+    response, _ = _v1(api_server, "POST", "/api/v1/runs", {"folder": "Artist"})      # overlaps
+    assert response.status == 409
+    page = _page(api_server)
+    _net(api_server, "POST", f"{page}/api/folder", {"path": str(library_root / "Artist" / "Album")})
+    response, data = _net(api_server, "POST", f"{page}/api/jobs", {"action": "fetch", "tracks": [0]})
+    assert response.status == 409, (response.status, data)
+    assert "Run " in json.loads(data)["error"]
+    gate.set()
+    done = _until(lambda: (lambda r: r if not r["running"] else None)(
+        _v1(api_server, "GET", f"/api/v1/runs/{run['run']}?since=0")[1]))
+    assert done["exitCode"] == 0 and done["tally"]["done"] == 1
+    assert [row["result"] for row in done["rows"] if row["kind"] == "outcome"] == ["planned"]
+    assert calls[0]["dry_run"] and calls[0]["romanize"] is None
+    assert calls[0]["base_dir"] == (library_root / "Artist" / "Album").resolve()
+    response, listed = _v1(api_server, "GET", "/api/v1/runs")
+    assert [r["run"] for r in listed["runs"]] == [run["run"]] and "rows" not in listed["runs"][0]
+    response, data = _net(api_server, "POST", f"{page}/api/jobs", {"action": "fetch", "tracks": [0]})
+    assert response.status == 200          # free again once the run is over
+
+
+def test_api_run_stops_like_ctrl_c(api_server, fake_batch):
+    gate, _ = fake_batch
+    response, run = _v1(api_server, "POST", "/api/v1/runs", {"folder": "Artist/Album", "romanize": False})
+    response, stopping = _v1(api_server, "POST", f"/api/v1/runs/{run['run']}/stop", {})
+    assert response.status == 200
+    gate.set()
+    done = _until(lambda: (lambda r: r if not r["running"] else None)(
+        _v1(api_server, "GET", f"/api/v1/runs/{run['run']}")[1]))
+    assert done["exitCode"] == 130
+    response, _ = _v1(api_server, "GET", "/api/v1/runs/nosuchrun")
+    assert response.status == 404
+
+
+def test_api_run_options_are_checked(api_server, library_root):
+    for body, status in (({"folder": "Artist/Album", "isrc": True, "overwrite": True}, 400),
+                         ({"folder": "Artist/Album", "romanize": "yes"}, 400),
+                         ({"folder": "../Private"}, 403),
+                         ({"folder": 7}, 400)):
+        response, _ = _v1(api_server, "POST", "/api/v1/runs", body)
+        assert response.status == status, body
+    (library_root / "Empty").mkdir()
+    response, _ = _v1(api_server, "POST", "/api/v1/runs", {"folder": "Empty"})
+    assert response.status == 400
+
+
+def test_api_keys_are_read_again_when_the_file_changes(tmp_path):
+    path = tmp_path / "keys"
+    path.write_text(f"cdport {API_KEY}\n")
+    keys = servermode.ProgramKeys(path)
+    keys.check()
+    assert keys.name(API_KEY) == "cdport" and keys.name("") is None and keys.name("nope") is None
+    path.write_text("jewelcase another-key-0123456789\n")
+    assert keys.name(API_KEY) is None and keys.name("another-key-0123456789") == "jewelcase"
+    path.unlink()
+    assert keys.name("another-key-0123456789") is None
+    path.write_text("cdport short\n")
+    with pytest.raises(servermode.SetupError, match="line 1"):
+        servermode.ProgramKeys(path).check()
+
+
+def test_server_mode_forgets_idle_pages_and_old_runs(cfg, library_root):
+    pages = web.Pages(_mode(library_root))
+    idle, busy = pages.new_page(), pages.new_page()
+    busy.job = types.SimpleNamespace(running=True)
+    now = time.monotonic()
+    idle.last_contact = busy.last_contact = now - web.PAGE_IDLE - 1
+    finished = web.ApiRun("r1", "fetch", library_root, types.SimpleNamespace(running=False), "cdport")
+    pages.runs["r1"] = finished
+    pages.sweep(now)
+    assert list(pages.pages) == [busy.page_id] and finished.ended_at == now
+    pages.sweep(now + web.RUN_KEEP + 1)
+    assert "r1" not in pages.runs

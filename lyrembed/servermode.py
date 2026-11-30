@@ -22,6 +22,11 @@ the page must not be able to switch off its own login.
 What stays from the local page: the Host check (DNS rebinding), the Origin
 check on POSTs, JSON-only POSTs, the CSP. Paths the page or a program sends
 must lie inside --root, after symlinks are resolved.
+
+Programs (not browsers) use the network API with a key of their own
+(Authorization: Bearer), listed in <PROGRAM>_API_KEYS_FILE: one "NAME KEY"
+per line, # for comments, read again when the file changes. The API takes
+no cookie and the page no key.
 """
 
 from __future__ import annotations
@@ -105,6 +110,7 @@ class ServerMode:
     password: str = ""
     behind_https: bool = False
     allowed_returns: tuple[str, ...] = ()
+    api_keys: "ProgramKeys | None" = None
 
     @property
     def https(self) -> bool:
@@ -193,9 +199,68 @@ def from_options(program: str, listen: str, root: str | None, allow_hosts: list[
         parts = urlsplit(url)
         if parts.scheme not in ("http", "https") or not parts.hostname:
             raise SetupError(f"--allow-return {url}: give a full address, such as https://nas.local:8446/")
+    keys_file = environ.get(f"{prefix}_API_KEYS_FILE", "")
+    api_keys = ProgramKeys(Path(keys_file)) if keys_file else None
+    if api_keys is not None:
+        api_keys.check()
     return ServerMode(program=program, host=host, port=port, root=root_path.resolve(),
                       allowed_hosts=frozenset(hosts), proxy_key=proxy_key, password=password,
-                      behind_https=behind_https, allowed_returns=returns)
+                      behind_https=behind_https, allowed_returns=returns, api_keys=api_keys)
+
+
+class ProgramKeys:
+    """The network API's keys, one per program (cdport, Jewelcase), from a
+    file the owner keeps: "NAME KEY" per line. Read again when it changes,
+    so a key is added or revoked without a restart."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self._stamp: tuple[int, int] | None = None
+        self._keys: dict[str, str] = {}
+        self._lock = threading.Lock()
+
+    def check(self) -> None:
+        """Read the file now; SetupError if it can't be read or a line is wrong."""
+        with self._lock:
+            self._load(strict=True)
+
+    def _load(self, strict: bool = False) -> None:
+        try:
+            stat = self.path.stat()
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            if stamp == self._stamp:
+                return
+            lines = self.path.read_text(encoding="utf-8").splitlines()
+        except OSError as exc:
+            if strict:
+                raise SetupError(f"Cannot read the API keys file {self.path}: {exc.strerror or exc}") from exc
+            self._keys, self._stamp = {}, None   # gone: no key is valid any more
+            return
+        keys = {}
+        for number, line in enumerate(lines, 1):
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split()
+            if len(parts) != 2 or len(parts[1]) < 16:
+                if strict:
+                    raise SetupError(f"{self.path}, line {number}: expected NAME KEY, with a key of at "
+                                     "least 16 characters.")
+                continue
+            keys[parts[1]] = parts[0]
+        self._keys, self._stamp = keys, stamp
+
+    def name(self, given: str) -> str | None:
+        """The program a key belongs to, or None."""
+        if not given:
+            return None
+        with self._lock:
+            self._load()
+            found = None
+            for key, name in self._keys.items():
+                if hmac.compare_digest(given.encode(), key.encode()):
+                    found = name
+            return found
 
 
 class TooManyTries(Exception):

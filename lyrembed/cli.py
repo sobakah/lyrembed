@@ -204,7 +204,7 @@ def _take_restart() -> tuple[int, str] | None:
     return (int(port), token) if port.isdigit() and token else None
 
 
-def _serve_network(args: argparse.Namespace, cache: MetadataCache) -> int:
+def _serve_network(args: argparse.Namespace) -> int:
     """--listen: the page for the home network (web.serve_network)."""
     from . import servermode, web
 
@@ -214,15 +214,16 @@ def _serve_network(args: argparse.Namespace, cache: MetadataCache) -> int:
     except servermode.SetupError as exc:
         ui.error(str(exc))
         return 2
-    session = web.WebSession(None, [], cache)
-    session.mode = mode
+    start = None
     if args.path:
+        # Where each new page opens; the picker otherwise.
         try:
-            session._enter_folder(args.path)
-        except web.ApiError as exc:
-            session.problem = exc.message
+            start = mode.inside(Path(args.path))
+        except servermode.OutsideRoot as exc:
+            ui.error(str(exc))
+            return 2
     try:
-        return web.serve_network(session, mode)
+        return web.serve_network(mode, start)
     except OSError as exc:
         ui.error(f"Cannot listen at {args.listen}: {exc.strerror or exc}")
         return 2
@@ -417,7 +418,7 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.listen:
-            return _serve_network(args, cache)
+            return _serve_network(args)
         if not args.auto:
             return _serve_web(Path(args.path or "."), cache, open_browser=not args.no_browser,
                               explicit=args.path is not None,

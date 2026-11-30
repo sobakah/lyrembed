@@ -13,6 +13,11 @@ All notable changes to lyrembed are documented here. The format follows
   (`LYREMBED_PROXY_KEY_FILE`) or lyrembed's own password (`LYREMBED_PASSWORD_FILE`). The page only
   opens folders inside `--root`, answers only the names given with `--allow-host`, and goes on
   when its tab closes; Quit, the update check, *Open in Picard* and *Import a CD* are left out.
+  Each visit gets a page of its own, so two devices don't share one folder.
+- **The network API** (`/api/v1/`) in server mode, for programs on other computers such as
+  cdport and Jewelcase: the D-Bus interface's calls over HTTP (information, artist aliases,
+  romanizing, a page on a folder with a way back, runs of `--auto` with their progress and
+  result), each program with a key of its own from `LYREMBED_API_KEYS_FILE`.
 
 ## [1.1.0] — 2026-11-22
 

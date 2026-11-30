@@ -362,11 +362,36 @@ With `--listen`, lyrembed runs as a server, for example in a container on a NAS 
 * **`--root FOLDER`** is the only folder the page may open, the music folder; the folder picker starts there and doesn't go above it, and a path outside it (with `..`, a symbolic link out of it or an absolute path) is refused. Tracks that are symbolic links to files outside it are left out.
 * **`--allow-host NAME[:PORT]`** names the address the browsers use, such as the proxy's `nas.local:8443` (without a port: `--listen`'s). Requests for any other name are refused, as on the local page. `localhost` and `127.0.0.1` with `--listen`'s port always work.
 * **`--behind-https`**: with the password, a proxy in front speaks HTTPS (the login cookie is then sent only over HTTPS). Behind the proxy's login, HTTPS is a given.
-* **What's different on the page:** no Quit (Log Out with lyrembed's own password), no update check (a server is updated with a new image), no *Open in Picard* and no *Import a CD* (they would open on the server, not on your device). Closing the tab ends nothing, and a bulk run goes on without a page. Ctrl+C (SIGINT, what a container's stop sends with `STOPSIGNAL SIGINT`) ends lyrembed, after the current track of a bulk run.
-* **One page for everyone:** every device sees the same open folder and bulk run. It suits one person at a time.
+* **A page per visit:** opening the server's address gives a page of its own, at an address like `/p/Up_ZH7XzVCS/`; reloading it keeps its folder and its bulk run. So the phone and the laptop each have their own. A page nobody has used for 12 hours goes, unless a bulk run goes on there. No two bulk runs work on the same folder or one inside the other, whichever page or program started them.
+* **What's different on the page:** no Quit (Log Out with lyrembed's own password), no update check (a server is updated with a new image), no *Open in Picard* and no *Import a CD* (they would open on the server, not on your device). Closing the tab ends nothing, and a bulk run goes on without a page. Ctrl+C (SIGINT, what a container's stop sends with `STOPSIGNAL SIGINT`) ends lyrembed, after the current track of each bulk run.
 * **Don't forward the port from your router**: server mode is for your home network. Editing the same album from this computer and the server at the same time isn't supported.
+* A folder given on the command line (inside `--root`) is where new pages open; without one they open with the folder picker.
 
 `--listen` doesn't go with `--auto`, `--return-url`, D-Bus or the app menu entry.
+
+### The network API
+
+Programs on other computers, such as cdport and Jewelcase, use lyrembed in server mode through `/api/v1/`, the D-Bus interface's calls over HTTP. Each program has a key of its own: set `LYREMBED_API_KEYS_FILE` to a file with one `NAME KEY` per line (`#` starts a comment, keys at least 16 characters; `head -c 24 /dev/urandom | base64` makes one). The file is read again when it changes, so a key is added or taken away without a restart. Without the file there is no API. A request sends `Authorization: Bearer KEY` and JSON; the page's login (cookie) doesn't open the API, and a key doesn't open the page. Behind the proxy, the proxy's key is needed as well: let `/api/v1/` through its login without asking for a password.
+
+Folders are named relative to `--root` (`"Artist/Album"`, `""` for the root); an absolute path is taken only inside it.
+
+| Call | What it does |
+|---|---|
+| `GET /api/v1/info` | `version`, `apiVersion` (1), `musicFolder` (the root), `romanizationLayout`, `maxFileCount`, `romanizes` (`ko`, `ja`, `zh`, `any`: the languages whose packages are installed) |
+| `GET /api/v1/aliases` | `{"groups": [[…], …]}`: the artist alias groups in effect, as `--list-aliases` shows them |
+| `POST /api/v1/romanize` | `{"lyrics": "…", "han_hint": "ja" \| "zh" \| null}` → `{"lyrics", "language", "reason"}`, as `romanize --stdio` |
+| `POST /api/v1/pages` | `{"folder": "Artist/Album", "returnUrl": "…", "returnName": "cdport"}` (all optional) → `{"page", "url", "folder", "bulkRun", "returnUrl"}`: a page on that folder, at `url` for the browser; a page already open on the folder is returned again. `returnUrl` (a page on the caller's computer, `http://127.0.0.1:PORT/…`, or one given with `--allow-return`) adds **Done – back to NAME**, which ends that page |
+| `GET /api/v1/pages`, `GET /api/v1/pages/ID` | the open pages, or one; 404 once a page is done or gone |
+| `POST /api/v1/runs` | `{"folder": "Artist/Album", "romanize": true, "overwrite": false, "dryRun": false}`, or `"isrc": true` for missing ISRCs: `--auto` on the folder, without a page → the run (`run`, `running`, …) |
+| `GET /api/v1/runs`, `GET /api/v1/runs/ID?since=N` | the runs (finished ones stay 24 hours); one run with its rows from row `N` on, and `exitCode` once it ended (lyrembed's [exit codes](#usage): `0`, `1` some files failed, `130` stopped) |
+| `POST /api/v1/runs/ID/stop` | as Ctrl+C: the current track finishes first |
+
+A run or a page's bulk run is refused (409) while another works on the same folder or one inside it. Changes made on the server don't reach a program's file watcher: re-read the album when its run has ended.
+
+```bash
+curl -H "Authorization: Bearer $KEY" -H 'Content-Type: application/json' \
+  -d '{"folder": "Artist/Album"}' https://nas.local:8443/api/v1/runs
+```
 
 ---
 

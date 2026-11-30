@@ -338,6 +338,19 @@ hard to spot.
   outside `--root`; tracks that link out of it are dropped when a folder opens.
 - **The desktop's actions are refused, not only hidden** (`_DESKTOP_ONLY`: Quit, updates,
   Picard, Import a CD), the page never ends the process, and SIGINT is the container's stop.
+  The one Quit left is a page's **Done** when a program opened it with a way back: it ends that
+  page (`Pages.end_page`), not lyrembed.
+- **A page per address** (`web.Pages`): `/` makes a new `WebSession` and sends the browser to
+  `/p/<id>/`; its API is below that (`app.js`'s `API` prefix; errors there are JSON too,
+  `_API_PATH`). The local page keeps `/api` and its one session. Pages go after `PAGE_IDLE`
+  without contact unless a run goes on. **No two runs on overlapping folders**: a page's bulk run
+  and an API run are checked and started under `Pages.lock` (`Pages.busy`).
+- **The network API** (`/api/v1/`, `_Handler._v1`): a program key (`Authorization: Bearer`,
+  `servermode.ProgramKeys`, the file read again when it changes), never a cookie; the page takes
+  no key. Folders are relative to the root (`ServerMode.relative`). Its calls mirror D-Bus
+  (`GetInfo` → `info`, `ArtistAliases` → `aliases`, `Romanize` → `romanize` under
+  `_ROMANIZE_LOCK`, `OpenPage` → `pages`, `FetchLyrics` → `runs`, `Stop`, `Finished` → a run's
+  `exitCode`); a breaking change gets `/api/v2` beside it.
 
 **cdport**
 
