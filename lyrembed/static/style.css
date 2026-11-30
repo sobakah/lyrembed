@@ -40,6 +40,11 @@ tr.track { cursor: pointer; }
 tr.track:hover td { background: var(--hover); }
 .num { width: 48px; color: var(--muted); }
 .open-cell { width: 48px; padding-left: 0; text-align: right; }
+/* A phone: the number only as wide as itself, closer cells, so more of the row fits. */
+@media (max-width: 600px) {
+  th, td { padding-left: 8px; padding-right: 8px; }
+  .num { width: auto; }
+}
 
 /* track page */
 .split { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }

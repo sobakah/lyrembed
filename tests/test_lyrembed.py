@@ -4649,7 +4649,7 @@ def test_server_mode_skips_tracks_linked_from_outside(proxied_server, library_ro
 def test_server_mode_password_login(password_server):
     response, page = _net(password_server, "GET", "/", key="")
     assert response.status == 200 and b"login.js" in page and b"app.js" not in page
-    for name in ("login.js", "base.css", "style.css", "logo.svg"):
+    for name in ("login.js", "base.css", "style.css", "logo.svg", "icon.svg"):
         response, _ = _net(password_server, "GET", f"/static/{name}", key="")
         assert response.status == 200, name
     response, _ = _net(password_server, "GET", "/static/app.js", key="")

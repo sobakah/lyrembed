@@ -19,6 +19,11 @@ All notable changes to lyrembed are documented here. The format follows
   romanizing, a page on a folder with a way back, runs of `--auto` with their progress and
   result), each program with a key of its own from `LYREMBED_API_KEYS_FILE`.
 
+### Changed
+
+- On a narrow screen such as a phone, the track list's number column is only as wide as the
+  number, and its cells sit closer together.
+
 ## [1.1.0] — 2026-11-22
 
 ### Added

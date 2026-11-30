@@ -1338,7 +1338,8 @@ _TRACK_ROUTE = re.compile(r"^/api/tracks/(\d+)(?:/(search|save|delete|extract))?
 _DESKTOP_ONLY = {"/api/quit", "/api/update", "/api/update/check", "/api/update/install",
                  "/api/update/restart", "/api/picard", "/api/import"}
 # What the login page needs before anyone has logged in (server mode, own password).
-_LOGIN_FILES = {"login.html", "login.js", "base.css", "style.css", "logo.svg"}
+# icon.svg: the program's full icon, as on the status pages (and the app menu).
+_LOGIN_FILES = {"login.html", "login.js", "base.css", "style.css", "logo.svg", "icon.svg"}
 _AUDIO_ROUTE = re.compile(r"^/api/tracks/(\d+)/audio$")
 _COVER_ROUTE = re.compile(r"^/api/tracks/(\d+)/cover$")
 _PAGE_ROUTE = re.compile(r"^/p/([A-Za-z0-9_-]{6,32})(/.*)$")
