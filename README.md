@@ -119,6 +119,8 @@ Without `--auto`, lyrembed opens its page in your default browser and prints the
 | `--install` | Both: the app menu entry and the D-Bus service, then exit |
 | `--uninstall` | Remove what `--install` wrote, then exit; lyrembed itself stays (`pipx uninstall lyrembed` removes it) |
 | `--dbus` | Serve the D-Bus interface until idle (what the session bus starts) |
+| `--listen ADDRESS:PORT` | Server mode: the page for the other devices at home, behind a login; see [Server mode](#server-mode-a-nas) |
+| `--root FOLDER`, `--allow-host NAME[:PORT]`, `--behind-https`, `--allow-return URL` | With `--listen`: the only folder the page may open, the names the browsers use, a reverse proxy speaking HTTPS, return pages |
 | `--auto` | Batch mode: tag confident matches without a page and without prompting |
 | `--overwrite` | With `--auto`, also replace existing lyrics; the old ones are backed up to `$XDG_STATE_HOME/lyrembed/backups/<time>/` (default `~/.local/state/…`) |
 | `--dry-run` | With `--auto`, report changes without writing |
@@ -346,6 +348,25 @@ It has no call that runs a command, and a page's address never goes over the bus
 gdbus call --session -d io.github.sobakah.lyrembed -o /io/github/sobakah/lyrembed \
   -m io.github.sobakah.lyrembed1.Romanize '[00:01.00]사랑해요' ''
 ```
+
+## Server mode (a NAS)
+
+```bash
+LYREMBED_PROXY_KEY_FILE=/run/secrets/proxy_key \
+  lyrembed --listen 0.0.0.0:8080 --root /music --allow-host nas.local:8443
+```
+
+With `--listen`, lyrembed runs as a server, for example in a container on a NAS that holds your music: the page answers the other devices at home (phone, tablet, other computers) instead of only this computer. Without `--listen` nothing changes.
+
+* **Always behind a login.** Either a reverse proxy in front logs in (Caddy with `basic_auth`, say) and adds a secret key to every request it passes on: set `LYREMBED_PROXY_KEY_FILE` to a file holding that key, and lyrembed refuses every request without it, so a port reached around the proxy gives nothing away. Or, without a proxy, lyrembed asks for a password itself: set `LYREMBED_PASSWORD_FILE` to a file holding it (at most five wrong tries a minute per address). Exactly one of the two; without either, lyrembed doesn't start. A line end at the end of the file is not part of the key or password.
+* **`--root FOLDER`** is the only folder the page may open, the music folder; the folder picker starts there and doesn't go above it, and a path outside it (with `..`, a symbolic link out of it or an absolute path) is refused. Tracks that are symbolic links to files outside it are left out.
+* **`--allow-host NAME[:PORT]`** names the address the browsers use, such as the proxy's `nas.local:8443` (without a port: `--listen`'s). Requests for any other name are refused, as on the local page. `localhost` and `127.0.0.1` with `--listen`'s port always work.
+* **`--behind-https`**: with the password, a proxy in front speaks HTTPS (the login cookie is then sent only over HTTPS). Behind the proxy's login, HTTPS is a given.
+* **What's different on the page:** no Quit (Log Out with lyrembed's own password), no update check (a server is updated with a new image), no *Open in Picard* and no *Import a CD* (they would open on the server, not on your device). Closing the tab ends nothing, and a bulk run goes on without a page. Ctrl+C (SIGINT, what a container's stop sends with `STOPSIGNAL SIGINT`) ends lyrembed, after the current track of a bulk run.
+* **One page for everyone:** every device sees the same open folder and bulk run. It suits one person at a time.
+* **Don't forward the port from your router**: server mode is for your home network. Editing the same album from this computer and the server at the same time isn't supported.
+
+`--listen` doesn't go with `--auto`, `--return-url`, D-Bus or the app menu entry.
 
 ---
 

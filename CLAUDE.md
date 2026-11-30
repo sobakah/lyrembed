@@ -115,7 +115,7 @@ lyrembed/
   batch.py               Batch mode (--auto): prints core's steps in the terminal
   static/                The page: index.html, app.js, style.css, lrc.js (editor's LRC logic),
                          base.css and icons.js (the family's shared look), icon.svg, logo.svg,
-                         vendor/preact-htm.js
+                         vendor/preact-htm.js; login.html and login.js (server mode's password)
   providers.py           LRCLIB / NetEase / QQ Music / Megalobiz / syncedlyrics, ranking, search cache,
                          MusicBrainz (instrumental check, a release's ISRCs)
   tagging.py             Metadata and cover reading, writing, mtime-keyed cache
@@ -128,6 +128,9 @@ lyrembed/
   container.py           Toolbox and distrobox: what the host starts enters the container, what
                          lyrembed opens leaves it; copied unchanged into cdport, keepbest and
                          media-optimizer (see the family block)
+  servermode.py          Server mode (--listen): its options, the proxy key or the password login,
+                         Host and Origin checks, the root; knows nothing of lyrembed, to be copied
+                         unchanged into cdport, keepbest and media-optimizer
   aliases.json           Built-in artist alias groups (package data)
 config.example.json      Generated from config.py (see Conventions)
 tests/test_lyrembed.py   pytest suite
@@ -319,6 +322,22 @@ hard to spot.
   launcher or `python run.py`). `Exec` arguments follow the spec's two escaping layers
   (`exec_argument`). Started without a folder in the home folder, `cli` opens the picker in
   `core.music_folder()` without the home-folder warning.
+
+**Server mode** (`--listen`; `servermode.py`, `web.serve_network`)
+
+- **Without `--listen` nothing changes**: every rule above about the local page stays. Server
+  mode is for a container on a NAS (the plan is in the nas-services repository).
+- **`servermode.py` knows nothing of lyrembed** (program name as a parameter, no imports from the
+  package): it is copied unchanged into the other page programs. What is lyrembed's goes in web.py.
+- **Every request is checked in this order**: `Host` among the allowed names, then the proxy's
+  key (`X-Proxy-Key`) on every request, static files included, or the password login's cookie,
+  then `Origin` (`https://` behind the proxy) on POSTs. Only the login page's files
+  (`_LOGIN_FILES`) and `/api/login` come before the login. Server mode's settings come from the
+  command line and the environment, never from the config file the page edits.
+- **Paths from the page go through `WebSession._inside`**: resolved, symlinks followed, refused
+  outside `--root`; tracks that link out of it are dropped when a folder opens.
+- **The desktop's actions are refused, not only hidden** (`_DESKTOP_ONLY`: Quit, updates,
+  Picard, Import a CD), the page never ends the process, and SIGINT is the container's stop.
 
 **cdport**
 

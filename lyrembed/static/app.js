@@ -4,6 +4,11 @@ import { html, render, useState, useEffect, useRef, useCallback, useMemo } from 
 import { Icon } from '/static/icons.js';
 import { parse, currentLines, applyShift, stampLine, formatStamp, playTime, nearestTime } from '/static/lrc.js';
 
+// Server mode gives each page an address of its own (/p/<id>/) with its own
+// API below it; the local page has none, and its API is /api.
+const BASE = (location.pathname.match(/^\/p\/[A-Za-z0-9_-]+(?=\/)/) || [''])[0];
+const API = BASE + '/api';
+
 async function api(path, body, signal) {
   const options = { signal };
   if (body !== undefined) {
@@ -13,7 +18,7 @@ async function api(path, body, signal) {
   }
   let response;
   try {
-    response = await fetch('/api' + path, options);
+    response = await fetch(API + path, options);
   } catch (err) {
     if (err.name === 'AbortError') throw err;
     throw new Error('lyrembed is not responding. Is it still running?');
@@ -54,7 +59,7 @@ function ScriptBadge({ script }) {
 // The track's cover; ?v= changes with the cover, so the browser may keep it.
 function Cover({ index, id, size = 40 }) {
   if (!id) return null;
-  return html`<img class="cover" src=${`/api/tracks/${index}/cover?v=${id}`} alt="" loading="lazy"
+  return html`<img class="cover" src=${`${API}/tracks/${index}/cover?v=${id}`} alt="" loading="lazy"
     width=${size} height=${size} style=${{ width: size + 'px', height: size + 'px' }} />`;
 }
 
@@ -109,7 +114,7 @@ function App() {
     // or the page says it is closing and does not come back (a reload does).
     const ping = setInterval(() => api('/ping', {}).then((r) => { if (r.update) setUpdate(r.update); }).catch(() => {}), 15000);
     api('/update').then(setUpdate).catch(() => {});
-    const closing = () => navigator.sendBeacon('/api/closing', '');
+    const closing = () => navigator.sendBeacon(API + '/closing', '');
     const unsaved = (event) => { if (dirty.current) event.preventDefault(); };
     addEventListener('pagehide', closing);
     addEventListener('beforeunload', unsaved);
@@ -247,7 +252,7 @@ function App() {
     // the old one has stopped, it is still the old one answering.
     const wanted = update.version;
     const started = Date.now();
-    const wait = () => fetch('/api/update')
+    const wait = () => fetch(API + '/update')
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.statusText))))
       .then((u) => { if (u.current === wanted) location.reload(); else throw new Error('still the old one'); })
       .catch(() => { if (Date.now() - started < 60000) setTimeout(wait, 1000); else setRestarting('lost'); });
@@ -276,10 +281,17 @@ function App() {
     if (library && library.returnUrl) location.href = library.returnUrl;
     else setStopped(true);
   };
+  // Server mode with lyrembed's own password: the login ends, lyrembed goes on.
+  const logout = async () => {
+    if (!leaveOk()) return;
+    await fetch('/api/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }).catch(() => {});
+    location.replace('/');
+  };
 
   let body = null;
   if (view.name === 'settings' && !picker) {
-    body = html`<${SettingsView} notify=${notify} update=${update} onCheckUpdates=${checkUpdates} />`;
+    body = html`<${SettingsView} notify=${notify} update=${update} onCheckUpdates=${checkUpdates}
+      server=${!!(library && library.server)} version=${library ? library.version : ''} />`;
   } else if (picker || (library && !library.folder)) {
     body = html`<${FolderPicker} library=${library} onOpened=${opened}
       onCancel=${library && library.folder ? () => setPicker(false) : null} />`;
@@ -348,7 +360,9 @@ function App() {
           onClick=${() => go({ name: 'settings' })}><${Icon} name="settings" /></button>
         ${library && library.returnUrl
           ? html`<button class="btn btn-primary" onClick=${quit}><span class="btn-text">Done – back to ${library.returnName}</span></button>`
-          : html`<button class="btn btn-flat" onClick=${quit} title="Quit lyrembed"><${Icon} name="power" /><span class="btn-text">Quit</span></button>`}
+          : library && library.server
+            ? library.server.logout && html`<button class="btn btn-flat" onClick=${logout} title="Log out of lyrembed"><${Icon} name="power" /><span class="btn-text">Log Out</span></button>`
+            : html`<button class="btn btn-flat" onClick=${quit} title="Quit lyrembed"><${Icon} name="power" /><span class="btn-text">Quit</span></button>`}
       </div>
     </header>
     <main class=${[width, preview ? 'with-player' : ''].filter(Boolean).join(' ')}>
@@ -565,7 +579,7 @@ function LibraryView({ library, onOpen, preview, onPlay, onChangeFolder }) {
 
 function MiniPlayer({ track, preview, audio, onPlay, onOpen, onChange, onFailed, onClose }) {
   return html`<div class="mini-player" role="region" aria-label="Preview">
-    <audio key=${track.index} ref=${audio} src=${`/api/tracks/${track.index}/audio`} autoplay
+    <audio key=${track.index} ref=${audio} src=${`${API}/tracks/${track.index}/audio`} autoplay
       onPlay=${() => onChange({ playing: true })} onPause=${() => onChange({ playing: false })}
       onEnded=${() => onChange({ playing: false })}
       onLoadedMetadata=${(e) => onChange({ duration: e.target.duration })}
@@ -1114,7 +1128,7 @@ function fieldValue(setting, raw) {
   return raw;
 }
 
-function SettingsView({ notify, update, onCheckUpdates }) {
+function SettingsView({ notify, update, onCheckUpdates, server, version }) {
   const [data, setData] = useState(null);
   const [edits, setEdits] = useState({});
   const [error, setError] = useState('');
@@ -1185,9 +1199,11 @@ function SettingsView({ notify, update, onCheckUpdates }) {
     <div class="stack-tight">
       <h1>Settings</h1>
       <span class="muted">Saved to <span class="mono">${data.path}</span>. Options given on the command line (such as --sidecar) still apply to this run.</span>
-      <div class="row-wrap"><span class="muted">This is lyrembed ${update ? update.current : ''}.</span>
-        <button class="btn btn-small" disabled=${!!(update && ['checking', 'installing'].includes(update.state))}
-          onClick=${onCheckUpdates}><${Icon} name="refresh" /> ${update && update.state === 'checking' && !update.quiet ? 'Looking…' : 'Check for updates'}</button></div>
+      <div class="row-wrap"><span class="muted">This is lyrembed ${update ? update.current : version}.</span>
+        ${server
+          ? html`<span class="muted">It runs as a server: it is updated with a new image.</span>`
+          : html`<button class="btn btn-small" disabled=${!!(update && ['checking', 'installing'].includes(update.state))}
+          onClick=${onCheckUpdates}><${Icon} name="refresh" /> ${update && update.state === 'checking' && !update.quiet ? 'Looking…' : 'Check for updates'}</button>`}</div>
     </div>
     ${data.groups.map((g, i) => (i < 2
       ? html`<section class="group" key=${g.name}><h2>${g.name}</h2><div class="card">${g.settings.map(field)}</div></section>`
@@ -1425,7 +1441,7 @@ function Editor({ track, initial, source, versions, chosen, dirty, onBack, onNex
     <div class="card pad player">
       ${!playback && !audioError && html`<span class="muted small">Getting the track ready…</span>`}
       ${canPlay && html`
-        <audio ref=${audio} src=${`/api/tracks/${track.index}/audio`} preload="metadata"
+        <audio ref=${audio} src=${`${API}/tracks/${track.index}/audio`} preload="metadata"
           onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}
           onLoadedMetadata=${(e) => setDuration(e.target.duration)}
           onTimeUpdate=${(e) => { if (e.target.paused) setPos(e.target.currentTime); }}

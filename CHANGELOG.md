@@ -4,6 +4,16 @@ All notable changes to lyrembed are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Server mode** (`--listen ADDRESS:PORT`): the page for the other devices at home, for example
+  from a container on a NAS that holds your music. Always behind a login: a reverse proxy's
+  (`LYREMBED_PROXY_KEY_FILE`) or lyrembed's own password (`LYREMBED_PASSWORD_FILE`). The page only
+  opens folders inside `--root`, answers only the names given with `--allow-host`, and goes on
+  when its tab closes; Quit, the update check, *Open in Picard* and *Import a CD* are left out.
+
 ## [1.1.0] — 2026-11-22
 
 ### Added

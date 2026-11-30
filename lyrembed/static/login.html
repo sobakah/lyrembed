@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>lyrembed – log in</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/base.css">
+<script type="module" src="/static/login.js"></script>
+</head>
+<body>
+<main class="narrow">
+  <form id="login" class="card status stack">
+    <img class="status-icon" src="/static/logo.svg" alt="" width="64" height="64">
+    <h1>lyrembed</h1>
+    <p class="muted">This lyrembed runs as a server. Enter its password to open the page.</p>
+    <label class="stack-tight"><span class="label">Password</span>
+      <input id="password" type="password" autocomplete="current-password" required autofocus></label>
+    <p id="message" class="note note-error" hidden></p>
+    <button class="btn btn-primary" type="submit">Log In</button>
+  </form>
+</main>
+<noscript>lyrembed's page needs JavaScript.</noscript>
+</body>
+</html>

@@ -56,6 +56,22 @@ def build_parser() -> argparse.ArgumentParser:
     service.add_argument("--dbus", action="store_true",
                          help="serve the D-Bus interface until idle (what the bus starts)")
 
+    server = parser.add_argument_group(
+        "server mode (the page for the home network, e.g. in a container on a NAS; see the README)")
+    server.add_argument("--listen", metavar="ADDRESS:PORT",
+                        help="answer other devices at this address (0.0.0.0:8080), behind a login: "
+                             "LYREMBED_PROXY_KEY_FILE (a reverse proxy logs in) or LYREMBED_PASSWORD_FILE")
+    server.add_argument("--root", metavar="FOLDER",
+                        help="with --listen, the only folder the page may open (the music folder)")
+    server.add_argument("--allow-host", action="append", metavar="NAME[:PORT]",
+                        help="with --listen, a name the browser uses for this server (repeatable; "
+                             "the port defaults to --listen's)")
+    server.add_argument("--behind-https", action="store_true",
+                        help="with --listen and the password, a reverse proxy in front speaks HTTPS")
+    server.add_argument("--allow-return", action="append", metavar="URL",
+                        help="with --listen, a page outside this computer that a page opened through the "
+                             "network API may send the tab back to (repeatable)")
+
     both = parser.add_argument_group("app menu and D-Bus together")
     setup = both.add_mutually_exclusive_group()
     setup.add_argument("--install", action="store_true",
@@ -124,6 +140,25 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
             parser.error("--dbus takes no other options: it serves the D-Bus interface until idle")
     if args.max_files is not None and args.max_files < 0:
         parser.error("--max-files must be 0 (unlimited) or a positive number")
+    if args.listen:
+        # What only makes sense on the desktop, or for one page that ends.
+        refused = [flag for flag, on in (
+            ("--auto", args.auto), ("--return-url", args.return_url),
+            ("--unvisited-timeout", args.unvisited_timeout),
+            ("--install", args.install), ("--uninstall", args.uninstall),
+            ("--install-desktop-entry", args.install_desktop_entry),
+            ("--remove-desktop-entry", args.remove_desktop_entry),
+            ("--install-dbus-service", args.install_dbus_service),
+            ("--remove-dbus-service", args.remove_dbus_service)) if on]
+        if refused:
+            parser.error(f"{refused[0]} doesn't go with --listen: server mode is the page for the "
+                         "home network, without desktop actions")
+    else:
+        given = [flag for flag, on in (("--root", args.root), ("--allow-host", args.allow_host),
+                                       ("--behind-https", args.behind_https),
+                                       ("--allow-return", args.allow_return)) if on]
+        if given:
+            parser.error(f"{given[0]} only applies together with --listen")
     return args
 
 
@@ -167,6 +202,30 @@ RESTART_ENV = "LYREMBED_RESTART"
 def _take_restart() -> tuple[int, str] | None:
     port, _, token = os.environ.pop(RESTART_ENV, "").partition(":")
     return (int(port), token) if port.isdigit() and token else None
+
+
+def _serve_network(args: argparse.Namespace, cache: MetadataCache) -> int:
+    """--listen: the page for the home network (web.serve_network)."""
+    from . import servermode, web
+
+    try:
+        mode = servermode.from_options("lyrembed", args.listen, args.root, args.allow_host,
+                                       args.behind_https, args.allow_return)
+    except servermode.SetupError as exc:
+        ui.error(str(exc))
+        return 2
+    session = web.WebSession(None, [], cache)
+    session.mode = mode
+    if args.path:
+        try:
+            session._enter_folder(args.path)
+        except web.ApiError as exc:
+            session.problem = exc.message
+    try:
+        return web.serve_network(session, mode)
+    except OSError as exc:
+        ui.error(f"Cannot listen at {args.listen}: {exc.strerror or exc}")
+        return 2
 
 
 def _serve_web(path: Path, cache: MetadataCache, open_browser: bool, explicit: bool = True,
@@ -357,6 +416,8 @@ def main(argv: list[str] | None = None) -> int:
     cache = MetadataCache()
 
     try:
+        if args.listen:
+            return _serve_network(args, cache)
         if not args.auto:
             return _serve_web(Path(args.path or "."), cache, open_browser=not args.no_browser,
                               explicit=args.path is not None,

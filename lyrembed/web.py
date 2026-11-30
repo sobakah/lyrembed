@@ -5,6 +5,10 @@ into the package, so there is no build step and nothing is loaded from the
 internet. Only this machine can connect, and only with the token from the
 address lyrembed opens, which the first visit turns into a cookie. Every
 change to a file goes through core, like the terminal's.
+
+With --listen (server mode, servermode.py) the same server answers the home
+network instead: behind a login, inside one folder, without the desktop's
+actions (Quit, updates, Picard, Import a CD).
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ import logging
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -26,7 +31,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import config, container, core, providers, selfupdate, tagging, text, ui
+from . import config, container, core, providers, selfupdate, servermode, tagging, text, ui
 from .providers import Candidate, CachedSearch, SearchReport
 from .tagging import MetadataCache, TaggingError, TrackMeta
 
@@ -399,6 +404,9 @@ class WebSession:
         self.updates = Updates()
         self.restart_requested = False
         self.restart_to: tuple[int, str] | None = None
+        # Server mode: the folder the page may not leave, and no desktop
+        # actions (none of them would reach the person at the browser).
+        self.mode: servermode.ServerMode | None = None
 
     def close(self) -> None:
         """Let a bulk run finish its track, then remove the listening copies."""
@@ -523,8 +531,11 @@ class WebSession:
                 "cover": shared,
                 # The quick romanization's starting point: off unless the
                 # setting batch mode follows is on.
-                "cdport": bool(self.cdport()) and not self.return_url,
-                "picard": find_picard() is not None,
+                "cdport": self.mode is None and bool(self.cdport()) and not self.return_url,
+                "picard": self.mode is None and find_picard() is not None,
+                # Server mode: no Quit, and Log Out with the program's own login.
+                "server": {"logout": self.mode.login == "password"} if self.mode else None,
+                "version": config.__version__,
                 "importing": bool(self.importing and self.importing.running),
                 "imported": imported,
                 "returnUrl": self.return_url,
@@ -537,14 +548,27 @@ class WebSession:
         self._enter_folder(raw)
         return self.library()
 
+    def _inside(self, path: Path) -> Path:
+        """*path* resolved; in server mode only inside the root (OutsideRoot
+        becomes the page's 403)."""
+        if self.mode is None:
+            return path.resolve()
+        try:
+            return self.mode.inside(path)
+        except servermode.OutsideRoot as exc:
+            raise ApiError(403, str(exc)) from exc
+
     def _enter_folder(self, raw: str) -> None:
         path = Path(raw.strip().strip("'\"")).expanduser()
         if not raw.strip():
             raise ApiError(400, "Enter a folder.")
-        resolved = path.resolve()
+        resolved = self._inside(path)
         files, problem = core.check_music_directory(resolved)
         if problem is not None:
             raise ApiError(400, problem.message)
+        if self.mode is not None:
+            # A track that is a symlink out of the root is not the server's to show.
+            files = [f for f in files if self.mode.is_inside(f)]
         with self.lock:
             # The run's rows point at tracks by their number in this folder.
             if self.job is not None and self.job.running:
@@ -560,9 +584,11 @@ class WebSession:
         elif self.base_dir is not None:
             path = self.base_dir.parent
         else:
-            path = core.music_folder()
+            path = self.mode.root if self.mode else core.music_folder()
+        if self.mode is not None and not raw and not self.mode.is_inside(path):
+            path = self.mode.root
         try:
-            path = path.resolve()
+            path = self._inside(path)
             entries = sorted(path.iterdir(), key=lambda p: p.name.lower())
         except OSError as exc:
             raise ApiError(400, f"Cannot open '{path}': {exc.strerror or exc}") from exc
@@ -579,13 +605,15 @@ class WebSession:
                     music += 1
             except OSError:
                 continue
+        top = path.parent == path or (self.mode is not None and path == self.mode.root)
         return {
             "path": str(path),
-            "parent": str(path.parent) if path.parent != path else "",
+            "parent": "" if top else str(path.parent),
             "dirs": dirs[:MAX_FOLDER_ENTRIES],
             "truncated": len(dirs) > MAX_FOLDER_ENTRIES,
             "musicFiles": music,
-            "home": str(Path.home()),
+            # In server mode Home is the root: the server's home folder means nothing to the browser.
+            "home": str(self.mode.root if self.mode else Path.home()),
         }
 
     def track(self, index: int) -> dict:
@@ -991,8 +1019,10 @@ class WebSession:
 # --- a newer lyrembed --------------------------------------------------------
 def wants_update_check(session) -> bool:
     """Whether the page looks for a newer lyrembed: at every start (in a thread,
-    so the start doesn't wait), unless switched off or opened by cdport."""
-    return bool(config.get("settings", "check_for_updates", True)) and not session.return_url
+    so the start doesn't wait), unless switched off or opened by cdport. Never
+    in server mode: an image is updated by building a new one."""
+    return (bool(config.get("settings", "check_for_updates", True)) and not session.return_url
+            and getattr(session, "mode", None) is None)
 
 
 class Updates:
@@ -1063,6 +1093,11 @@ class Updates:
 
 # --- HTTP --------------------------------------------------------------------
 _TRACK_ROUTE = re.compile(r"^/api/tracks/(\d+)(?:/(search|save|delete|extract))?$")
+# What only a lyrembed on this computer can do: nothing in server mode.
+_DESKTOP_ONLY = {"/api/quit", "/api/update", "/api/update/check", "/api/update/install",
+                 "/api/update/restart", "/api/picard", "/api/import"}
+# What the login page needs before anyone has logged in (server mode, own password).
+_LOGIN_FILES = {"login.html", "login.js", "base.css", "logo.svg"}
 _AUDIO_ROUTE = re.compile(r"^/api/tracks/(\d+)/audio$")
 _COVER_ROUTE = re.compile(r"^/api/tracks/(\d+)/cover$")
 
@@ -1070,8 +1105,13 @@ _COVER_ROUTE = re.compile(r"^/api/tracks/(\d+)/cover$")
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, session: WebSession, token: str, port: int = 0) -> None:
-        super().__init__(("127.0.0.1", port), _Handler)
+    def __init__(self, session: WebSession, token: str, port: int = 0,
+                 mode: servermode.ServerMode | None = None) -> None:
+        self.mode = mode
+        self.logins = servermode.Logins(mode.password) if mode is not None and mode.password else None
+        if mode is not None and ":" in mode.host:
+            self.address_family = socket.AF_INET6
+        super().__init__((mode.host, mode.port) if mode is not None else ("127.0.0.1", port), _Handler)
         self.session = session
         self.token = token
         self.stop = threading.Event()
@@ -1113,7 +1153,10 @@ class _Handler(BaseHTTPRequestHandler):
     def _host_ok(self) -> bool:
         # Another site's page could reach 127.0.0.1 through a name it controls
         # (DNS rebinding); the Host header then carries that name.
-        return self.headers.get("Host", "") in (f"127.0.0.1:{self.server.port}", f"localhost:{self.server.port}")
+        host = self.headers.get("Host", "")
+        if self.server.mode is not None:
+            return self.server.mode.host_ok(host)
+        return host in (f"127.0.0.1:{self.server.port}", f"localhost:{self.server.port}")
 
     def _cookie_token(self) -> str:
         for part in self.headers.get("Cookie", "").split(";"):
@@ -1123,10 +1166,23 @@ class _Handler(BaseHTTPRequestHandler):
         return ""
 
     def _authorized(self) -> bool:
-        return hmac.compare_digest(self._cookie_token().encode(), self.server.token.encode())
+        mode = self.server.mode
+        if mode is None:
+            return hmac.compare_digest(self._cookie_token().encode(), self.server.token.encode())
+        if mode.proxy_key:
+            return True  # the proxy logged in; _dispatch checked its key on every request
+        return self.server.logins is not None and self.server.logins.valid(self._cookie_token())
+
+    def _refusal(self) -> ApiError:
+        if self.server.mode is None:
+            return ApiError(403, "Open lyrembed through the address it printed in the terminal.")
+        return ApiError(403, "Log in first.")
 
     def _check_origin(self) -> None:
-        if self.headers.get("Origin", "") != f"http://{self.headers.get('Host', '')}":
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin", "")
+        mode = self.server.mode
+        if not (mode.origin_ok(origin, host) if mode is not None else origin == f"http://{host}"):
             raise ApiError(403, "Requests must come from lyrembed's own page.")
 
     def _body(self, json_required: bool) -> dict:
@@ -1173,17 +1229,35 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if not self._host_ok():
                 raise ApiError(400, "Unexpected host.")
+            mode = self.server.mode
+            if mode is not None and mode.proxy_key and not mode.proxied(self.headers.get(servermode.PROXY_HEADER)):
+                # Every request, the static files too: nothing is served around the proxy.
+                raise ApiError(403, "Open lyrembed through the home network's login.")
             url = urlsplit(self.path)
             if method == "GET" and url.path == "/":
                 self._index(url.query)
                 return
+            if self.server.logins is not None:
+                if method == "GET" and url.path.startswith("/static/") and url.path[8:] in _LOGIN_FILES:
+                    self._static(url.path[len("/static/"):])
+                    return
+                if method == "POST" and url.path == "/api/login":
+                    self._check_origin()
+                    self._login(self._body(json_required=True))
+                    return
             if not self._authorized():
-                raise ApiError(403, "Open lyrembed through the address it printed in the terminal.")
+                raise self._refusal()
             if method == "GET" and url.path.startswith("/static/"):
                 self._static(url.path[len("/static/"):])
                 return
             if not url.path.startswith("/api/"):
                 raise ApiError(404, "Not found.")
+            if mode is not None and url.path in _DESKTOP_ONLY:
+                raise ApiError(404, "Not available when lyrembed runs as a server.")
+            if self.server.logins is not None and method == "POST" and url.path == "/api/logout":
+                self._check_origin()
+                self._logout()
+                return
             audio = _AUDIO_ROUTE.match(url.path) if method == "GET" else None
             if audio:
                 self.server.contact()
@@ -1219,7 +1293,31 @@ class _Handler(BaseHTTPRequestHandler):
             log.exception("web request failed: %s %s", method, self.path)
             self._send_json(500, {"error": f"Internal error: {exc}"})
 
+    def _login(self, body: dict) -> None:
+        logins = self.server.logins
+        assert logins is not None and self.server.mode is not None
+        try:
+            token = logins.attempt(self.client_address[0], str(body.get("password", "")))
+        except servermode.TooManyTries as exc:
+            self._send(429, json.dumps({"error": str(exc)}).encode(), "application/json; charset=utf-8",
+                       {"Retry-After": str(max(1, int(exc.seconds + 0.999)))})
+            return
+        if token is None:
+            raise ApiError(403, "That isn't the password.")
+        self._send(200, b'{"ok": true}', "application/json; charset=utf-8", {
+            "Set-Cookie": f"{cookie_name(self.server.port)}={token}{self.server.mode.cookie_flags()}"})
+
+    def _logout(self) -> None:
+        assert self.server.logins is not None and self.server.mode is not None
+        self.server.logins.logout(self._cookie_token())
+        self._send(200, b'{"ok": true}', "application/json; charset=utf-8", {
+            "Set-Cookie": f"{cookie_name(self.server.port)}=;{self.server.mode.cookie_flags()[1:]}; Max-Age=0"})
+
     def _index(self, query: str) -> None:
+        if self.server.mode is not None:
+            # No token in addresses: the proxy's login or the login page.
+            self._static("index.html" if self._authorized() else "login.html")
+            return
         given = (parse_qs(query).get("token") or [""])[0]
         if given and hmac.compare_digest(given.encode(), self.server.token.encode()):
             # The token leaves the address bar (and the history) at once.
@@ -1338,6 +1436,8 @@ class _Handler(BaseHTTPRequestHandler):
             return session.request_restart()
         if method == "POST" and path == "/api/ping":
             # The page learns about a newer lyrembed found meanwhile.
+            if self.server.mode is not None:
+                return {"ok": True}
             return {"ok": True, "update": session.updates.view()}
         if method == "POST" and path in ("/api/closing", "/api/quit"):
             return {"ok": True}
@@ -1363,6 +1463,32 @@ class _Handler(BaseHTTPRequestHandler):
 # The page's address, the first line serve prints: read by cdport and by
 # dbus_service, keep the wording.
 RUNNING_LINE = "lyrembed is running at {url}"
+
+
+def serve_network(session: WebSession, mode: servermode.ServerMode) -> int:
+    """Server mode: answer the home network until Ctrl+C (a container's stop
+    signal). The page closing ends nothing; a bulk run goes on without it."""
+    session.mode = mode
+    server = _Server(session, "", mode=mode)
+    thread = threading.Thread(target=server.serve_forever, name="lyrembed-web", daemon=True)
+    thread.start()
+    try:
+        shown = f"[{mode.host}]" if ":" in mode.host else mode.host
+        ui.info(RUNNING_LINE.format(url=f"http://{shown}:{server.port}/"))
+        login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
+                 else "lyrembed's own password")
+        ui.info(f"Server mode: the page answers {', '.join(sorted(mode.allowed_hosts))}, behind {login}.")
+        ui.info(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
+        sys.stdout.flush()
+        while not server.stop.wait(1.0):
+            pass
+    finally:
+        if session.job is not None and session.job.running:
+            ui.info("Finishing the current track of the bulk run...")
+        server.shutdown()
+        server.server_close()
+        session.close()
+    return 0
 
 
 def serve(session: WebSession, open_browser: bool = True, port: int = 0, token: str = "",

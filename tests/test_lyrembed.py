@@ -4422,3 +4422,310 @@ def test_picard_is_found_as_a_program_or_a_flatpak(tmp_path, monkeypatch, toolbo
                                                      "org.musicbrainz.Picard"]
     monkeypatch.setattr(web.shutil, "which", lambda name: "/usr/bin/picard" if name == "picard" else None)
     assert web.find_picard([tmp_path / "apps"]) == ["/usr/bin/picard"]
+
+
+# --- server mode (--listen) ------------------------------------------------------
+from lyrembed import servermode  # noqa: E402
+
+NAS = "nas.example:8443"          # the name and port the browser uses (the proxy's)
+PROXY_KEY = "the-proxy-key"
+
+
+def _mode(root: Path, **kwargs) -> servermode.ServerMode:
+    values = dict(program="lyrembed", host="127.0.0.1", port=0, root=root.resolve(),
+                  allowed_hosts=frozenset({NAS}), proxy_key=PROXY_KEY)
+    values.update(kwargs)
+    return servermode.ServerMode(**values)
+
+
+@pytest.fixture
+def library_root(tmp_path):
+    """A music folder with one album, and a folder beside it that the server must not show."""
+    root = tmp_path / "Music"
+    (root / "Artist" / "Album").mkdir(parents=True)
+    _flac_with_lyrics(root / "Artist" / "Album" / "01 Song.flac", "[00:01.00]la")
+    (tmp_path / "Private").mkdir()
+    _flac_with_lyrics(tmp_path / "Private" / "secret.flac", "[00:01.00]no")
+    return root
+
+
+def _start(mode, root=None):
+    session = web.WebSession(None, [], tagging.MetadataCache())
+    session.mode = mode
+    server = web._Server(session, "", mode=mode)
+    threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+    return server
+
+
+@pytest.fixture
+def proxied_server(cfg, library_root):
+    server = _start(_mode(library_root))
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+@pytest.fixture
+def password_server(cfg, library_root):
+    server = _start(_mode(library_root, proxy_key="", password="secret word"))
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+def _net(server, method, path, body=None, headers=None, key=PROXY_KEY, cookie=""):
+    conn = http.client.HTTPConnection("127.0.0.1", server.port, timeout=5)
+    sent = {"Host": NAS}
+    if key:
+        sent[servermode.PROXY_HEADER] = key
+    if cookie:
+        sent["Cookie"] = cookie
+    if body is not None:
+        body = json.dumps(body).encode()
+        sent.update({"Content-Type": "application/json", "Origin": f"{server.mode.scheme}://{NAS}"})
+    sent.update(headers or {})
+    conn.request(method, path, body=body, headers=sent)
+    response = conn.getresponse()
+    data = response.read()
+    conn.close()
+    return response, data
+
+
+# options
+def test_server_mode_listen_address_is_checked():
+    assert servermode.parse_listen("0.0.0.0:8080") == ("0.0.0.0", 8080)
+    assert servermode.parse_listen("[::]:8080") == ("::", 8080)
+    for bad in ("8080", ":8080", "nas:0", "nas:99999", "nas:http"):
+        with pytest.raises(servermode.SetupError):
+            servermode.parse_listen(bad)
+
+
+def test_server_mode_needs_exactly_one_login(tmp_path):
+    key = tmp_path / "key"
+    key.write_text("k3y\n")            # what echo leaves: the line end is not part of it
+    password = tmp_path / "password"
+    password.write_text("pw")
+    empty = tmp_path / "empty"
+    empty.write_text("\n")
+
+    def make(env, **kwargs):
+        return servermode.from_options("lyrembed", "0.0.0.0:8080", str(tmp_path), environ=env, **kwargs)
+
+    with pytest.raises(servermode.SetupError, match="needs a login"):
+        make({})
+    with pytest.raises(servermode.SetupError, match="not both"):
+        make({"LYREMBED_PROXY_KEY_FILE": str(key), "LYREMBED_PASSWORD_FILE": str(password)})
+    with pytest.raises(servermode.SetupError, match="empty"):
+        make({"LYREMBED_PASSWORD_FILE": str(empty)})
+    with pytest.raises(servermode.SetupError, match="Cannot read"):
+        make({"LYREMBED_PASSWORD_FILE": str(tmp_path / "missing")})
+    with pytest.raises(servermode.SetupError, match="--behind-https"):
+        make({"LYREMBED_PROXY_KEY_FILE": str(key)}, behind_https=True)
+    with pytest.raises(servermode.SetupError, match="--root"):
+        servermode.from_options("lyrembed", "0.0.0.0:8080", None, environ={"LYREMBED_PROXY_KEY_FILE": str(key)})
+    mode = make({"LYREMBED_PROXY_KEY_FILE": str(key)}, allow_hosts=["nas.local", "nas.local:8443"])
+    assert mode.proxy_key == "k3y" and mode.login == "proxy" and mode.https
+    assert mode.allowed_hosts == {"nas.local:8080", "nas.local:8443", "localhost:8080", "127.0.0.1:8080"}
+    mode = make({"LYREMBED_PASSWORD_FILE": str(password)})
+    assert mode.password == "pw" and mode.login == "password" and not mode.https
+
+
+def test_server_mode_paths_stay_inside_the_root(library_root):
+    mode = _mode(library_root)
+    album = library_root / "Artist" / "Album"
+    assert mode.inside(album) == album.resolve()
+    assert mode.relative("Artist/Album") == album.resolve()
+    assert mode.relative("") == library_root.resolve()
+    (library_root / "escape").symlink_to(library_root.parent / "Private")
+    for outside in (library_root / ".." / "Private", library_root / "escape", library_root.parent / "Private",
+                    Path("/etc")):
+        with pytest.raises(servermode.OutsideRoot):
+            mode.inside(outside)
+    with pytest.raises(servermode.OutsideRoot):
+        mode.relative("../Private")
+    with pytest.raises(servermode.OutsideRoot):
+        mode.relative(str(library_root.parent / "Private"))
+
+
+def test_server_mode_login_limits_tries():
+    logins = servermode.Logins("right", tries=3, window=60)
+    assert logins.attempt("10.0.0.2", "wrong") is None
+    token = logins.attempt("10.0.0.2", "right")
+    assert token and logins.valid(token) and not logins.valid("forged") and not logins.valid("")
+    for _ in range(3):
+        assert logins.attempt("10.0.0.3", "wrong") is None
+    with pytest.raises(servermode.TooManyTries):
+        logins.attempt("10.0.0.3", "right")   # guessing must not get faster with the right one last
+    assert logins.attempt("10.0.0.4", "right")  # other addresses are not held up
+    logins.logout(token)
+    assert not logins.valid(token)
+
+
+def test_server_mode_return_pages():
+    mode = _mode(Path("/"), allowed_returns=("https://nas.example:8446/",))
+    assert mode.return_ok("http://127.0.0.1:8000/") and mode.return_ok("http://localhost:9/x")
+    assert mode.return_ok("https://nas.example:8446/")
+    assert not mode.return_ok("https://evil.example/") and not mode.return_ok("http://127.0.0.1/")
+
+
+# behind the proxy
+def test_server_mode_refuses_everything_without_the_proxy_key(proxied_server):
+    for path in ("/", "/static/app.js", "/static/login.html", "/api/library"):
+        for key in ("", "wrong"):
+            response, _ = _net(proxied_server, "GET", path, key=key)
+            assert response.status == 403, (path, key)
+    response, page = _net(proxied_server, "GET", "/")
+    assert response.status == 200 and b"/static/app.js" in page
+    response, _ = _net(proxied_server, "GET", "/static/app.js")
+    assert response.status == 200
+
+
+def test_server_mode_keeps_the_host_and_origin_checks(proxied_server):
+    response, _ = _net(proxied_server, "GET", "/api/library", headers={"Host": "evil.example:8443"})
+    assert response.status == 400
+    response, _ = _net(proxied_server, "POST", "/api/inspect", {"lyrics": "x"},
+                       headers={"Origin": "http://nas.example:8443"})   # the proxy speaks HTTPS
+    assert response.status == 403
+    response, _ = _net(proxied_server, "POST", "/api/inspect", {"lyrics": "x"},
+                       headers={"Origin": "https://evil.example"})
+    assert response.status == 403
+    response, _ = _net(proxied_server, "POST", "/api/inspect", {"lyrics": "x"})
+    assert response.status == 200
+
+
+def test_server_mode_has_no_desktop_actions(proxied_server):
+    for method, path in (("POST", "/api/quit"), ("GET", "/api/update"), ("POST", "/api/update/check"),
+                         ("POST", "/api/update/install"), ("POST", "/api/update/restart"),
+                         ("POST", "/api/picard"), ("POST", "/api/import")):
+        response, _ = _net(proxied_server, method, path, {} if method == "POST" else None)
+        assert response.status == 404, path
+    assert not proxied_server.stop.is_set()
+    response, data = _net(proxied_server, "GET", "/api/library")
+    library = json.loads(data)
+    assert library["server"] == {"logout": False} and not library["picard"] and not library["cdport"]
+    response, data = _net(proxied_server, "POST", "/api/ping", {})
+    assert json.loads(data) == {"ok": True}
+    assert not web.wants_update_check(proxied_server.session)
+
+
+def test_server_mode_page_stays_inside_the_root(proxied_server, library_root):
+    response, data = _net(proxied_server, "GET", "/api/folders")
+    listing = json.loads(data)
+    assert listing["path"] == str(library_root.resolve()) and listing["parent"] == ""
+    assert listing["home"] == str(library_root.resolve())
+    assert [d["name"] for d in listing["dirs"]] == ["Artist"]
+    (library_root / "escape").symlink_to(library_root.parent / "Private")
+    for outside in (str(library_root.parent), str(library_root / ".." / "Private"), str(library_root / "escape"), "/"):
+        response, _ = _net(proxied_server, "GET", f"/api/folders?path={outside}")
+        assert response.status == 403, outside
+        response, _ = _net(proxied_server, "POST", "/api/folder", {"path": outside})
+        assert response.status == 403, outside
+    response, data = _net(proxied_server, "POST", "/api/folder", {"path": str(library_root / "Artist" / "Album")})
+    assert response.status == 200 and [t["file"] for t in json.loads(data)["tracks"]] == ["01 Song.flac"]
+    response, data = _net(proxied_server, "GET", "/api/folders")
+    assert json.loads(data)["path"] == str((library_root / "Artist").resolve())
+
+
+def test_server_mode_skips_tracks_linked_from_outside(proxied_server, library_root):
+    album = library_root / "Artist" / "Album"
+    (album / "02 Linked.flac").symlink_to(library_root.parent / "Private" / "secret.flac")
+    response, data = _net(proxied_server, "POST", "/api/folder", {"path": str(album)})
+    assert [t["file"] for t in json.loads(data)["tracks"]] == ["01 Song.flac"]
+
+
+# lyrembed's own password
+def test_server_mode_password_login(password_server):
+    response, page = _net(password_server, "GET", "/", key="")
+    assert response.status == 200 and b"login.js" in page and b"app.js" not in page
+    for name in ("login.js", "base.css", "logo.svg"):
+        response, _ = _net(password_server, "GET", f"/static/{name}", key="")
+        assert response.status == 200, name
+    response, _ = _net(password_server, "GET", "/static/app.js", key="")
+    assert response.status == 403
+    response, _ = _net(password_server, "GET", "/api/library", key="")
+    assert response.status == 403
+    response, _ = _net(password_server, "POST", "/api/login", {"password": "wrong"}, key="")
+    assert response.status == 403
+    response, _ = _net(password_server, "POST", "/api/login", {"password": "secret word"}, key="",
+                       headers={"Origin": "https://evil.example"})
+    assert response.status == 403
+    response, _ = _net(password_server, "POST", "/api/login", {"password": "secret word"}, key="")
+    set_cookie = response.getheader("Set-Cookie")
+    assert response.status == 200 and "HttpOnly" in set_cookie and "SameSite=Strict" in set_cookie
+    assert "Secure" not in set_cookie and "secret word" not in set_cookie
+    cookie = set_cookie.split(";")[0]
+    response, page = _net(password_server, "GET", "/", key="", cookie=cookie)
+    assert response.status == 200 and b"/static/app.js" in page
+    response, data = _net(password_server, "GET", "/api/library", key="", cookie=cookie)
+    assert json.loads(data)["server"] == {"logout": True}
+    response, _ = _net(password_server, "POST", "/api/logout", {}, key="", cookie=cookie)
+    assert response.status == 200 and "Max-Age=0" in response.getheader("Set-Cookie")
+    response, _ = _net(password_server, "GET", "/api/library", key="", cookie=cookie)
+    assert response.status == 403
+
+
+def test_server_mode_login_pauses_after_wrong_passwords(password_server):
+    for _ in range(servermode.LOGIN_TRIES):
+        response, _ = _net(password_server, "POST", "/api/login", {"password": "wrong"}, key="")
+        assert response.status == 403
+    response, _ = _net(password_server, "POST", "/api/login", {"password": "secret word"}, key="")
+    assert response.status == 429 and int(response.getheader("Retry-After")) > 0
+
+
+def test_server_mode_cookie_is_secure_behind_https(cfg, library_root):
+    server = _start(_mode(library_root, proxy_key="", password="pw", behind_https=True))
+    try:
+        response, _ = _net(server, "POST", "/api/login", {"password": "pw"}, key="")
+        assert response.status == 200 and "; Secure" in response.getheader("Set-Cookie")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+# the command line and the process
+def test_server_mode_options_on_the_command_line():
+    for argv in (["--listen", "0.0.0.0:8080", "--auto"], ["--listen", "0.0.0.0:8080", "--install"],
+                 ["--listen", "0.0.0.0:8080", "--return-url", "http://127.0.0.1:1/"],
+                 ["--root", "/music"], ["--allow-host", "nas"], ["--behind-https"],
+                 ["--dbus", "--listen", "0.0.0.0:8080"]):
+        with pytest.raises(SystemExit):
+            cli.parse_args(argv)
+    args = cli.parse_args(["--listen", "0.0.0.0:8080", "--root", "/music", "--allow-host", "nas.local:8443"])
+    assert args.listen == "0.0.0.0:8080" and args.allow_host == ["nas.local:8443"]
+
+
+def test_server_mode_does_not_start_without_a_login(cfg, library_root, monkeypatch, capsys):
+    monkeypatch.delenv("LYREMBED_PROXY_KEY_FILE", raising=False)
+    monkeypatch.delenv("LYREMBED_PASSWORD_FILE", raising=False)
+    monkeypatch.setattr(config, "load_config", lambda path=None: (copy.deepcopy(config.DEFAULT_CONFIG), []))
+    started = []
+    monkeypatch.setattr(web, "serve_network", lambda *a: started.append(a) or 0)
+    assert cli.main(["--listen", "127.0.0.1:8080", "--root", str(library_root)]) == 2
+    assert not started and "needs a login" in capsys.readouterr().out
+
+
+def test_server_mode_runs_on_when_the_page_closes(cfg, library_root, monkeypatch):
+    made = []
+    real = web._Server
+
+    def capture(*args, **kwargs):
+        made.append(real(*args, **kwargs))
+        return made[-1]
+    monkeypatch.setattr(web, "_Server", capture)
+    session = web.WebSession(None, [], tagging.MetadataCache())
+    result = []
+    thread = threading.Thread(target=lambda: result.append(web.serve_network(session, _mode(library_root))),
+                              daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 5
+    while not made and time.monotonic() < deadline:
+        time.sleep(0.05)
+    server = made[0]
+    _net(server, "POST", "/api/closing", {})
+    server.closing_at = time.monotonic() - web.CLOSE_GRACE - 5
+    server.last_contact = time.monotonic() - web.HEARTBEAT_TIMEOUT - 5
+    time.sleep(1.5)
+    assert thread.is_alive() and session.mode is not None
+    server.stop.set()
+    thread.join(5)
+    assert result == [0]
