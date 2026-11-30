@@ -4718,6 +4718,18 @@ def test_server_mode_does_not_start_without_a_login(cfg, library_root, monkeypat
     assert not started and "needs a login" in capsys.readouterr().out
 
 
+def test_server_mode_prints_addresses_a_browser_can_open(cfg, library_root, monkeypatch, capsys):
+    # It printed http://0.0.0.0:8080/, which the Host check then refused.
+    mode = _mode(library_root, host="0.0.0.0", proxy_key="", password="pw",
+                 allowed_hosts=frozenset({"192.168.1.20:0", "localhost:0", "127.0.0.1:0"}))
+    real = web._Server
+    monkeypatch.setattr(web, "_Server", lambda *a, **k: (made := real(*a, **k), made.stop.set())[0])
+    assert web.serve_network(mode) == 0
+    out = capsys.readouterr().out
+    assert "lyrembed is running at http://192.168.1.20:0/" in out and "0.0.0.0" not in out
+    assert "http://localhost:0/" in out
+
+
 def test_server_mode_runs_on_when_the_page_closes(cfg, library_root, monkeypatch):
     made = []
     real = web._Server

@@ -1474,6 +1474,9 @@ class _Handler(BaseHTTPRequestHandler):
     def _dispatch(self, method: str) -> None:
         try:
             if not self._host_ok():
+                if self.server.mode is not None:
+                    raise ApiError(400, "lyrembed doesn't answer to this address: open it at one it printed "
+                                        "at the start (the names given with --allow-host, or localhost).")
                 raise ApiError(400, "Unexpected host.")
             mode = self.server.mode
             if mode is not None and mode.proxy_key and not mode.proxied(self.headers.get(servermode.PROXY_HEADER)):
@@ -1846,11 +1849,13 @@ def serve_network(mode: servermode.ServerMode, start: Path | None = None) -> int
     thread = threading.Thread(target=server.serve_forever, name="lyrembed-web", daemon=True)
     thread.start()
     try:
-        shown = f"[{mode.host}]" if ":" in mode.host else mode.host
-        ui.info(RUNNING_LINE.format(url=f"http://{shown}:{server.port}/"))
+        # 0.0.0.0 is where it listens, not an address for a browser: the
+        # names it answers are (localhost last, it only works on this computer).
+        names = sorted(mode.allowed_hosts, key=lambda h: (h.startswith(("localhost:", "127.0.0.1:")), h))
+        ui.info(RUNNING_LINE.format(url=f"{mode.scheme}://{names[0]}/"))
         login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
                  else "lyrembed's own password")
-        ui.info(f"Server mode: the page answers {', '.join(sorted(mode.allowed_hosts))}, behind {login}.")
+        ui.info(f"Server mode, behind {login}. Open it at: {', '.join(f'{mode.scheme}://{h}/' for h in names)}")
         ui.info(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
         if mode.api_keys is not None:
             ui.info(f"The network API (/api/v1/) takes the program keys in {mode.api_keys.path}.")
