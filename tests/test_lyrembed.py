@@ -4896,6 +4896,19 @@ def test_api_page_goes_back_to_the_caller(api_server):
     assert response.status == 404
 
 
+def test_api_stops_a_page(api_server):
+    response, page = _v1(api_server, "POST", "/api/v1/pages", {"folder": "Artist/Album"})
+    path = f"/api/v1/pages/{page['page']}"
+    assert _v1(api_server, "GET", f"{path}/stop")[0].status == 404     # a stop is a POST
+    response, stopped = _v1(api_server, "POST", f"{path}/stop", {})
+    assert response.status == 200 and stopped["page"] == page["page"]
+    assert _v1(api_server, "GET", path)[0].status == 404               # gone at once
+    assert _net(api_server, "GET", f"/p/{page['page']}/api/library")[0].status == 404
+    assert _v1(api_server, "POST", f"{path}/stop", {})[0].status == 404
+    response, again = _v1(api_server, "POST", "/api/v1/pages", {"folder": "Artist/Album"})
+    assert response.status == 200 and again["page"] != page["page"]   # a new one on the folder
+
+
 def test_api_runs_fetch_lyrics(api_server, fake_batch, library_root):
     gate, calls = fake_batch
     response, run = _v1(api_server, "POST", "/api/v1/runs", {"folder": "Artist/Album", "dryRun": True})

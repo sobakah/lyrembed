@@ -382,6 +382,7 @@ Folders are named relative to `--root` (`"Artist/Album"`, `""` for the root); an
 | `POST /api/v1/romanize` | `{"lyrics": "…", "han_hint": "ja" \| "zh" \| null}` → `{"lyrics", "language", "reason"}`, as `romanize --stdio` |
 | `POST /api/v1/pages` | `{"folder": "Artist/Album", "returnUrl": "…", "returnName": "cdport"}` (all optional) → `{"page", "url", "folder", "bulkRun", "returnUrl"}`: a page on that folder, at `url` for the browser; a page already open on the folder is returned again. `returnUrl` (a page on the caller's computer, `http://127.0.0.1:PORT/…`, or one given with `--allow-return`) adds **Done – back to NAME**, which ends that page |
 | `GET /api/v1/pages`, `GET /api/v1/pages/ID` | the open pages, or one; 404 once a page is done or gone |
+| `POST /api/v1/pages/ID/stop` | ends a page, as its **Done** would: gone at once, its bulk run finishes the current track |
 | `POST /api/v1/runs` | `{"folder": "Artist/Album", "romanize": true, "overwrite": false, "dryRun": false}`, or `"isrc": true` for missing ISRCs: `--auto` on the folder, without a page → the run (`run`, `running`, …) |
 | `GET /api/v1/runs`, `GET /api/v1/runs/ID?since=N` | the runs (finished ones stay 24 hours); one run with its rows from row `N` on, and `exitCode` once it ended (lyrembed's [exit codes](#usage): `0`, `1` some files failed, `130` stopped) |
 | `POST /api/v1/runs/ID/stop` | as Ctrl+C: the current track finishes first |

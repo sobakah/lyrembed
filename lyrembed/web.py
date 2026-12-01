@@ -1344,7 +1344,7 @@ _AUDIO_ROUTE = re.compile(r"^/api/tracks/(\d+)/audio$")
 _COVER_ROUTE = re.compile(r"^/api/tracks/(\d+)/cover$")
 _PAGE_ROUTE = re.compile(r"^/p/([A-Za-z0-9_-]{6,32})(/.*)$")
 _API_PATH = re.compile(r"^(?:/p/[A-Za-z0-9_-]+)?/api/")
-_V1_PAGE = re.compile(r"^/api/v1/pages/([A-Za-z0-9_-]+)$")
+_V1_PAGE = re.compile(r"^/api/v1/pages/([A-Za-z0-9_-]+)(/stop)?$")
 _V1_RUN = re.compile(r"^/api/v1/runs/([A-Za-z0-9_-]+)(/stop)?$")
 
 
@@ -1651,12 +1651,19 @@ class _Handler(BaseHTTPRequestHandler):
             with pages.lock:
                 listed = list(pages.pages.values())
             return {"pages": [self._page_view(s) for s in listed]}
-        if (match := _V1_PAGE.match(path)) and method == "GET":
+        if (match := _V1_PAGE.match(path)) and method == ("POST" if match.group(2) else "GET"):
             with pages.lock:
                 session = pages.pages.get(match.group(1))
+                if session is not None and match.group(2):
+                    # Gone at once (404 from now on, as after Done); its bulk
+                    # run finishes the current track in the background.
+                    pages.pages.pop(session.page_id, None)
             if session is None:
                 raise ApiError(404, "There is no such page (any more): it was done or closed.")
-            return self._page_view(session)
+            view = self._page_view(session)
+            if match.group(2):
+                threading.Thread(target=session.close, name="lyrembed-page-stop", daemon=True).start()
+            return view
         if method == "POST" and path == "/api/v1/runs":
             isrc, romanize = bool(body.get("isrc")), body.get("romanize")
             overwrite, dry_run = bool(body.get("overwrite")), bool(body.get("dryRun"))

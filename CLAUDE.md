@@ -349,7 +349,7 @@ hard to spot.
   `servermode.ProgramKeys`, the file read again when it changes), never a cookie; the page takes
   no key. Folders are relative to the root (`ServerMode.relative`). Its calls mirror D-Bus
   (`GetInfo` → `info`, `ArtistAliases` → `aliases`, `Romanize` → `romanize` under
-  `_ROMANIZE_LOCK`, `OpenPage` → `pages`, `FetchLyrics` → `runs`, `Stop`, `Finished` → a run's
+  `_ROMANIZE_LOCK`, `OpenPage` → `pages`, `FetchLyrics` → `runs`, `Stop` (a run's, or `pages/ID/stop`), `Finished` → a run's
   `exitCode`); a breaking change gets `/api/v2` beside it.
 
 **cdport**
