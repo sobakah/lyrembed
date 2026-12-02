@@ -4,7 +4,7 @@ All notable changes to lyrembed are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [1.2.0] — 2026-12-02
 
 ### Added
 
@@ -16,8 +16,9 @@ All notable changes to lyrembed are documented here. The format follows
   Each visit gets a page of its own, so two devices don't share one folder.
 - **The network API** (`/api/v1/`) in server mode, for programs on other computers such as
   cdport and Jewelcase: the D-Bus interface's calls over HTTP (information, artist aliases,
-  romanizing, a page on a folder with a way back, which the program can also end, runs of `--auto` with their progress and
-  result), each program with a key of its own from `LYREMBED_API_KEYS_FILE`.
+  romanizing, a page on a folder with a way back, which the program can also end, runs of
+  `--auto` with their progress and result), each program with a key of its own from
+  `LYREMBED_API_KEYS_FILE`.
 
 ### Changed
 
@@ -112,7 +113,8 @@ reach; `--auto` tags a whole folder in the terminal without asking.
 - **Installing**: `pipx install "lyrembed[all] @ git+https://github.com/sobakah/lyrembed.git"`;
   Python 3.10 or newer, ffmpeg optional for Apple Lossless.
 
-[Unreleased]: https://github.com/sobakah/lyrembed/compare/1.1.0...HEAD
+[Unreleased]: https://github.com/sobakah/lyrembed/compare/1.2.0...HEAD
+[1.2.0]: https://github.com/sobakah/lyrembed/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/sobakah/lyrembed/compare/1.0.2...1.1.0
 [1.0.2]: https://github.com/sobakah/lyrembed/compare/1.0.1...1.0.2
 [1.0.1]: https://github.com/sobakah/lyrembed/compare/1.0.0...1.0.1
