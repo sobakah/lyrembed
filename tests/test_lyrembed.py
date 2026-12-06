@@ -3295,6 +3295,47 @@ def test_a_japanese_hint_reads_kanji_only_lyrics_as_japanese():
     assert language == "zh" and "ài" in chinese
 
 
+def test_thai_is_left_as_written_with_the_reason(cfg):
+    # anyascii read it letter by letter: 'chัnrัketho' for ฉันรักเธอ.
+    assert core.romanize_for_display("[00:01.00]ฉันรักเธอ\n[00:02.00]Hello") == (
+        None, None, "no romanizer for Thai")
+    assert core.auto_romanize("ฉันรักเธอ") == (None, "no romanizer for Thai")
+    assert text.unromanized_scripts("ລັກ ฉัน") == ["Thai", "Lao"]
+
+
+@pytest.mark.skipif(not (text.HAS_KAKASI and text.HAS_ANYASCII),
+                    reason="needs pykakasi and anyascii")
+def test_thai_beside_another_script_stays_untouched():
+    assert text.romanize_lyrics("好きฉันรัก", "mixed") == "suki ฉันรัก"
+    assert text.romanize_lyrics("ฉันรัก", "any") == "ฉันรัก"
+
+
+@pytest.mark.skipif(not text.HAS_ANYASCII, reason="anyascii not installed")
+def test_combining_marks_do_not_stay_in_the_romanization():
+    # Vowel signs, viramas and harakat are not isalpha(): they made runs of
+    # their own and stood between the Latin letters ('p्yाr', 'yا').
+    cases = {
+        "मैं तुमसे प्यार करता हूँ": "maim tumse pyar krta hum",
+        "நான் உன்னை காதலிக்கிறேன்": "nan unnai katlikkiren",
+        "أَحِبُّكَ يا حبيبي": "'ahibuka y hbyby",
+    }
+    for original, romanized in cases.items():
+        assert core.romanize_for_display(original) == (f"{original}\n{romanized}", "any", "")
+    # A letter anyascii does not know is still kept, not dropped.
+    unknown = next(chr(cp) for cp in range(0x20000, 0x2A6E0) if not anyascii_of(chr(cp)))
+    assert text.romanize_segment(unknown, "any") == unknown
+
+
+def anyascii_of(char: str) -> str:
+    import anyascii
+    return anyascii.anyascii(char)
+
+
+@pytest.mark.skipif(not text.HAS_KAKASI, reason="pykakasi not installed")
+def test_a_separate_voicing_mark_is_read_with_its_kana():
+    assert text.romanize_lyrics("がんばって", "mixed") == "ganbatte"
+
+
 
 # --- the D-Bus interface, for Jewelcase -----------------------------------------
 import itertools  # noqa: E402

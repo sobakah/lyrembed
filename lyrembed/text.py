@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from functools import lru_cache
 
 from . import config
@@ -348,6 +349,18 @@ HANGUL = "hangul"
 KANA = "kana"
 HAN = "han"
 OTHER = "other"
+UNROMANIZED = "unromanized"
+
+# Scripts written without spaces between words, some vowels before the
+# consonant they follow in speech: anyascii goes letter by letter, so เธอ
+# (thoe) came out 'etho' and a line as one word. Left as written until a
+# romanizer that segments words is available.
+_UNROMANIZED_SCRIPTS = (
+    ("Thai", ((0x0E00, 0x0E7F),)),
+    ("Lao", ((0x0E80, 0x0EFF),)),
+    ("Burmese", ((0x1000, 0x109F), (0xA9E0, 0xA9FF), (0xAA60, 0xAA7F))),
+    ("Khmer", ((0x1780, 0x17FF), (0x19E0, 0x19FF))),
+)
 
 
 def _in_ranges(code: int, ranges) -> bool:
@@ -367,6 +380,8 @@ def _char_class(char: str) -> str:
         return KANA
     if _in_ranges(code, _HAN_RANGES) or char == "々":
         return HAN
+    if _unromanized_script(char) and (char.isalpha() or unicodedata.category(char).startswith("M")):
+        return UNROMANIZED
     # Anything that is not a letter is punctuation, a digit or whitespace and
     # needs no transliteration. Testing isalpha() rather than isascii() keeps
     # typographic characters such as … — ' ' out of the script statistics,
@@ -378,11 +393,30 @@ def _char_class(char: str) -> str:
     return OTHER
 
 
+def _unromanized_script(char: str) -> str | None:
+    code = ord(char)
+    return next((name for name, ranges in _UNROMANIZED_SCRIPTS if _in_ranges(code, ranges)), None)
+
+
+def unromanized_scripts(text: str) -> list[str]:
+    """The scripts in *text* that lyrembed leaves as written ("Thai"), in
+    the order of _UNROMANIZED_SCRIPTS: the reason given when nothing else is
+    there to romanize."""
+    found = {_unromanized_script(char) for char in text if _char_class(char) == UNROMANIZED}
+    return [name for name, _ in _UNROMANIZED_SCRIPTS if name in found]
+
+
 def _char_classes(text: str) -> list[str]:
     """_char_class for every character, with the prolonged sound mark ー
     judged by its neighbours: it is Kana only after or before Kana. Chinese
     text sometimes uses it as a dash, which made the whole song Japanese."""
     kinds = [_char_class(char) for char in text]
+    # A combining mark (a Thai or Devanagari vowel sign, Arabic harakat)
+    # belongs to the letter before it. Not being isalpha(), it made a KEEP
+    # run of its own and stayed in the romanization: 'chัnrัketho'.
+    for i in range(1, len(text)):
+        if unicodedata.category(text[i]).startswith("M"):
+            kinds[i] = kinds[i - 1]
     marks = [i for i, char in enumerate(text) if char in _PROLONGED_MARKS]
     for i in marks:
         kinds[i] = KEEP
@@ -629,8 +663,11 @@ def _plan_runs(segment: str, mode: str, han_default: str,
 def _run_plan(segment: str, mode: str, han_default: str, trust_ja: bool = True) -> str:
     if not segment.strip():
         return segment
+    # Composed before conversion: a separate voicing mark (か + U+3099) is
+    # no Kana pykakasi reads, and stayed in the romanization.
     pieces = [
-        (_convert_run(fragment, target) if target else fragment, target is not None)
+        (_convert_run(unicodedata.normalize("NFC", fragment), target) if target else fragment,
+         target is not None)
         for target, fragment in _plan_runs(segment, mode, han_default, trust_ja)
     ]
     return _join_pieces(pieces)
@@ -746,6 +783,20 @@ def _romanize_japanese(segment: str) -> str:
     return _join_pieces(pieces)
 
 
+# Letters anyascii maps to "" on purpose: alef carries a vowel (يا is 'ya').
+_ANYASCII_SILENT = {"\u0627", "\u0640"}
+
+
+def _anyascii_char(char: str) -> str:
+    """anyascii for one character, which is kept when anyascii does not know
+    it ("" for a rare CJK character). For a combining mark "" is the answer
+    (a virama, the Arabic shadda): kept, it stood in the Latin text."""
+    converted = anyascii.anyascii(char)
+    if converted or char in _ANYASCII_SILENT or unicodedata.category(char).startswith("M"):
+        return converted
+    return char
+
+
 def romanize_segment(segment: str, lang: str) -> str:
     if not segment.strip():
         return segment
@@ -757,8 +808,7 @@ def romanize_segment(segment: str, lang: str) -> str:
         elif lang == "zh" and HAS_PYPINYIN:
             result = " ".join(token[0] for token in pinyin(segment, style=Style.TONE))
         elif lang == "any" and HAS_ANYASCII:
-            # anyascii maps characters it does not know to "", per character.
-            result = "".join(anyascii.anyascii(char) or char for char in segment)
+            result = "".join(_anyascii_char(char) for char in segment)
         else:
             return segment
     except Exception:

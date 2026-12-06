@@ -288,6 +288,12 @@ def _not_installed(packages: list[str]) -> str:
     return f"{names} {'is' if len(packages) == 1 else 'are'} not installed"
 
 
+def _nothing_to_romanize(lyrics: str) -> str:
+    """Why lyrics that are not Latin get no romanization."""
+    scripts = text.unromanized_scripts(lyrics)
+    return f"no romanizer for {' and '.join(scripts)}" if scripts else "no script to romanize"
+
+
 def auto_romanize(lyrics: str) -> tuple[str | None, str]:
     """Romanize without asking: detected script, configured layout.
 
@@ -300,7 +306,7 @@ def auto_romanize(lyrics: str) -> tuple[str | None, str]:
         return None, "already Latin"
     key = text.detect_script(lyrics)
     if key not in text.ROMANIZERS:
-        return None, "no script to romanize"
+        return None, _nothing_to_romanize(lyrics)
     _, available, package = text.ROMANIZERS[key]
     missing = text.missing_packages(lyrics) if key == "mixed" else [] if available() else [package]
     if missing:
@@ -330,7 +336,7 @@ def romanize_for_display(lyrics: str, han_hint: str | None = None) -> tuple[str 
         return None, None, "already Latin"
     key = text.detect_script(lyrics, han_hint)
     if key not in text.ROMANIZERS:
-        return None, None, "no script to romanize"
+        return None, None, _nothing_to_romanize(lyrics)
     _, available, package = text.ROMANIZERS[key]
     missing = (text.missing_packages(lyrics, han_hint) if key == "mixed"
                else [] if available() else [package])

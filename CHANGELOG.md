@@ -4,6 +4,16 @@ All notable changes to lyrembed are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Fixed
+
+- Romanized lines no longer keep vowel signs and other combining marks of the original script
+  (Hindi, Tamil, Arabic, Hebrew and others): `मैं तुमसे प्यार` becomes `maim tumse pyar`, not
+  `mैं tुmsे p्yार`. Kana with a separate voicing mark are read correctly.
+- Thai, Lao, Khmer and Burmese lyrics are left as written, with the reason, instead of being
+  turned into unreadable letter-by-letter Latin.
+
 ## [1.2.0] — 2026-12-02
 
 ### Added
