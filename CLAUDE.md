@@ -500,3 +500,23 @@ steps in the shared block above.
 
 - D-Bus activation by dbus-broker itself (service file installed, nothing started by hand) is not
   known to have been checked; a private dbus-daemon and a hand-started `--dbus` were.
+- **Jewelcase's side of Cantonese** (a session in the Jewelcase repository, when the owner asks):
+  Spotify songs get their lyrics from LRCLIB and are romanized without a hint, so Cantopop in
+  standard written Chinese still comes out in Pīnyīn. Jewelcase should send `han_hint` `yue` when
+  `Romanizes` (D-Bus `GetInfo`, `/api/v1/info`) contains `yue`: for a file whose `LANGUAGE` tag is
+  `yue` (`lyrics/src/lib.rs`'s `han_hint` maps it to `zh` today), and for a Spotify song whose
+  artist's genres name Cantopop or Hong Kong (`spotify/library.rs` keeps them; whether Spotify
+  still fills them in is unchecked). Not the ISRC's country: Hong Kong labels release Mandarin
+  too. Jewelcase caches romanizations by the lyrics text (`romanizer.rs`), so the key needs the
+  hint and lyrembed's version, or old Pīnyīn stays. Jewelcase ignores the answer's `language`, so
+  `yue` there breaks nothing (checked in its code, not run).
+- **Thai** (also Lao, Khmer, Burmese) is left as written. Tried on Python 3.15: pythainlp 5.4
+  (Apache-2.0, 67 MB) with `royin` misspells common words (`สวัสดี` → `swatdi`, `ใคร` → `khain`,
+  `หัวใจ` → `uachai`, `เพลง` → `phenng`); `lookup` gave the same without its downloaded corpus
+  (not tried with it); `thai2rom_onnx` needs onnxruntime and tltk does not build, neither has
+  wheels for 3.15. Worth trying again: `lookup` with its corpus, or the model once onnxruntime
+  supports the Python in use. A backend goes in as `th` beside `yue`, with `UNROMANIZED` dropped for
+  Thai.
+- **Cantonese limits**: recognised only from colloquial characters; Yale with tone marks instead
+  of Jyutping was not wanted for now. The page's Romanize dialog with the Cantonese choices was not
+  clicked through (API tests only).
