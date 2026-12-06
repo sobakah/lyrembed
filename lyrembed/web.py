@@ -702,6 +702,8 @@ class WebSession:
                             "package": "" if key == "mixed" else package})
         return {
             "detected": text.detect_script(lyrics) if lyrics.strip() else "",
+            # Mixed mode's reading of Han characters, preselected.
+            "han": "yue" if text.HAS_JYUTPING and text.is_cantonese(lyrics) else "zh",
             "options": options,
             "below": str(config.get("settings", "romanization_layout", "replace")).lower() == "below",
         }
@@ -732,7 +734,7 @@ class WebSession:
         if missing:
             raise ApiError(400, f"Romanizing these lyrics needs {', '.join(missing)}, which "
                                 f"{'is' if len(missing) == 1 else 'are'} not installed.")
-        if han_default not in ("zh", "ja"):
+        if han_default not in text.HAN_HINTS:
             han_default = "zh"
         return {"lyrics": text.romanize_lyrics(lyrics, key, han_default=han_default, keep_original=keep_original)}
 
@@ -1314,7 +1316,7 @@ def api_info(mode: servermode.ServerMode) -> dict:
         "musicFolder": str(mode.root),
         "romanizationLayout": str(config.get("settings", "romanization_layout", "") or ""),
         "maxFileCount": core.max_file_count(),
-        "romanizes": [key for key in ("ko", "ja", "zh", "any") if text.ROMANIZERS[key][1]()],
+        "romanizes": [key for key in ("ko", "ja", "zh", "yue", "any") if text.ROMANIZERS[key][1]()],
     }
 
 
@@ -1322,9 +1324,9 @@ def api_romanize(body: dict) -> dict:
     """POST /api/v1/romanize: romanize --stdio's answer for one request."""
     lyrics, hint = body.get("lyrics"), body.get("han_hint")
     if not isinstance(lyrics, str):
-        raise ApiError(400, 'Expected {"lyrics": "...", "han_hint": "ja" | "zh" | null}.')
-    if hint not in (None, "", "ja", "zh"):
-        raise ApiError(400, f'han_hint is "ja", "zh" or null, not {hint!r}.')
+        raise ApiError(400, 'Expected {"lyrics": "...", "han_hint": "ja" | "zh" | "yue" | null}.')
+    if hint not in (None, "", *text.HAN_HINTS):
+        raise ApiError(400, f'han_hint is "ja", "zh", "yue" or null, not {hint!r}.')
     if len(lyrics) > MAX_ROMANIZE:
         raise ApiError(413, f"Lyrics of {len(lyrics)} characters; at most {MAX_ROMANIZE} are romanized.")
     with _ROMANIZE_LOCK:

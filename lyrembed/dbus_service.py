@@ -29,11 +29,12 @@ Interface ``io.github.sobakah.lyrembed1`` on ``/io/github/sobakah/lyrembed``:
 
 - ``GetInfo() -> a{sv}``: Version, InterfaceVersion, MusicFolder ("" when
   there is none), RomanizationLayout and MaxFileCount (the config's),
-  Romanizes (the languages whose packages are installed: ko, ja, zh, any).
+  Romanizes (the languages whose packages are installed: ko, ja, zh, yue,
+  any; "yue" also says that the han_hint "yue" is understood).
 - ``ArtistAliases() -> aas``: the alias groups in effect, built-in and the
   user's, as ``--list-aliases`` prints them.
 - ``Romanize(s lyrics, s han_hint) -> (s lyrics, s language, s reason)``: as
-  ``romanize --stdio``; han_hint is "", "ja" or "zh". "" stands for its
+  ``romanize --stdio``; han_hint is "", "ja", "zh" or "yue". "" stands for its
   null: no lyrics when they were left alone, and why in reason.
 - ``OpenPage(s folder) -> (s run, b opened)``: lyrembed's page on folder
   ("": the folder picker), opened in the default browser once it is up;
@@ -91,6 +92,8 @@ UNVISITED_TIMEOUT = 600.0
 # Lyrics are a few kilobytes; this only keeps one call from holding the
 # romanizer, and every call after it, for minutes.
 MAX_LYRICS = 200_000
+# GetInfo's Romanizes, in this order.
+_ROMANIZES = ("ko", "ja", "zh", "yue", "any")
 _UINT32_MAX = 2**32 - 1
 
 INTROSPECTION = f"""<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN"
@@ -288,11 +291,11 @@ class Service:
                 "MusicFolder": ("s", str(music) if music else ""),
                 "RomanizationLayout": ("s", str(settings.get("romanization_layout") or "")),
                 "MaxFileCount": ("u", max_files),
-                "Romanizes": ("as", [key for key in ("ko", "ja", "zh", "any") if text.ROMANIZERS[key][1]()])}
+                "Romanizes": ("as", [key for key in _ROMANIZES if text.ROMANIZERS[key][1]()])}
 
     def romanize(self, lyrics: str, han_hint: str, caller: Any) -> None:
-        if han_hint not in ("", "ja", "zh"):
-            raise _invalid(f'han_hint is "", "ja" or "zh", not {han_hint!r}.')
+        if han_hint and han_hint not in text.HAN_HINTS:
+            raise _invalid(f'han_hint is "", "ja", "zh" or "yue", not {han_hint!r}.')
         if len(lyrics) > MAX_LYRICS:
             raise _invalid(f"Lyrics of {len(lyrics)} characters; at most {MAX_LYRICS} are romanized.")
         if self._romanizer is None:

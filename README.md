@@ -13,7 +13,7 @@ Vibecoded tool for Linux, macOS and Windows to search, check, romanize and embed
 * **Exact-match lookups** — LRCLIB's `/get` endpoint is queried with title, artist, album and duration; fuzzy `/search` queries run alongside as a fallback.
 * **Confidence-aware ranking** — ordered by exact match, synchronization, script preference and duration agreement.
 * **Smart tag cleaning & aliases** — strips features (`feat. …`), filters localised bracketed subtitles out of queries, and resolves group acronyms (*Tomorrow X Together* ↔ *TXT*) with word-boundary matching.
-* **Romanization** with automatic script detection, preserving LRC timestamps: Hangul → Romaja, Kanji/Kana → Hepburn Rōmaji, Hanzi → Pīnyīn, and most other scripts → Latin via `anyascii`. Thai, Lao, Khmer and Burmese are left as written: they have no spaces between words, which a letter-by-letter conversion cannot find. Lines containing several scripts at once are split into runs and converted per run, and text that is already Latin is never touched — so passes can be combined without destroying each other's output.
+* **Romanization** with automatic script detection, preserving LRC timestamps: Hangul → Romaja, Kanji/Kana → Hepburn Rōmaji, Hanzi → Pīnyīn (Mandarin) or Jyutping (Cantonese), and most other scripts → Latin via `anyascii`. Thai, Lao, Khmer and Burmese are left as written: they have no spaces between words, which a letter-by-letter conversion cannot find. Lines containing several scripts at once are split into runs and converted per run, and text that is already Latin is never touched — so passes can be combined without destroying each other's output.
 * **Batch mode** — `--auto` tags every track with a confident match; `--dry-run` reports without writing, `--overwrite` backs up the lyrics it replaces.
 * **ISRCs from MusicBrainz** — tracks get the ISRCs of their recordings, by the album's MusicBrainz ID or a search for the album; an ISRC a track already has is kept.
 * **Works with the other programs** — **Import a CD** hands the tab to [cdport](https://github.com/sobakah/cdport) and back; a player such as [Jewelcase](https://github.com/sobakah/jewelcase) gets romanization, pages and lyrics searches over [D-Bus](#d-bus).
@@ -75,7 +75,7 @@ pip install mutagen requests jeepney
 Optional. A missing package only disables that one feature and is reported where it is used:
 
 ```bash
-pip install --user pykakasi pypinyin korean-romanizer anyascii syncedlyrics
+pip install --user pykakasi pypinyin korean-romanizer anyascii ToJyutping syncedlyrics
 ```
 
 | Package | Functionality |
@@ -83,7 +83,8 @@ pip install --user pykakasi pypinyin korean-romanizer anyascii syncedlyrics
 | `syncedlyrics` | Scraping engine for Musixmatch and Genius (currently neither answers through it) |
 | `korean-romanizer` | Hangul → Revised Romanization of Korean |
 | `pykakasi` | Kanji and Kana → Hepburn Rōmaji |
-| `pypinyin` | Hanzi → Pīnyīn with tone marks |
+| `pypinyin` | Hanzi → Pīnyīn with tone marks (Mandarin) |
+| `ToJyutping` | Hanzi → Jyutping with tone numbers (Cantonese) |
 | `anyascii` | Any non-Latin Unicode script → ASCII |
 | `ffmpeg` (program, not a Python package) | Listening to Apple Lossless (ALAC) tracks: browsers don't play ALAC, so lyrembed plays a temporary FLAC copy. AAC in M4A plays without it |
 
@@ -203,6 +204,8 @@ Each line is split into runs of one script, and only non-Latin runs are converte
 
 Hangul and Kana are unambiguous. A Han run is read as Chinese when it contains a character that no Japanese character set standard includes, or one pykakasi has no reading for; as Japanese when Kana touches it or it contains a character only Japanese standards include (shinjitai such as `駅` or `気`). Which systems use a character is looked up in the GB2312, Big5 and JIS character sets that ship with Python, not in a hand-kept list. Anything still ambiguous follows the choice you make when starting the conversion.
 
+Chinese is read as Mandarin unless the lyrics are written in colloquial Cantonese: two or more characters only Cantonese uses (`嘅`, `咗`, `喺`, `佢`, `哋`, …) make them Cantonese, romanized in Jyutping (`佢哋喺度` → `keoi5 dei6 hai2 dou6`). Most Cantonese songs are written in standard Chinese, which reads the same in both languages: pick **Cantonese** under **Romanize…** for those, or, as a program, send the hint `"yue"`.
+
 Pick **Mixed scripts** under **Romanize…** in the editor; it is preselected when two different Asian scripts share the text, and search results with such lyrics carry a `MIXED` badge instead of `ORIG`. A line like `사랑해 我爱你 ありがとう` becomes `saranghae wǒ ài nǐ arigatou` in one pass. After choosing the script you choose the layout: replace each line, or keep it and add the romanized line below with the same timestamp. `settings.romanization_layout` sets which of the two is preselected.
 
 Romanization never drops characters: pykakasi silently deletes characters it cannot read (and sometimes the one after them), so those are converted with pypinyin — or anyascii — instead.
@@ -318,7 +321,7 @@ Try a dry run first: it reports which ISRCs would be added and why a track is sk
 ← {"id": 1, "lyrics": "[00:01.00]사랑해요\n[00:01.00]saranghaeyo", "language": "ko", "reason": ""}
 ```
 
-The romanized line always goes below the original, whatever `settings.romanization_layout` says, and timestamps are kept. `han_hint` (`"ja"`, `"zh"` or `null`) is what the program knows about ambiguous Han characters, for example from a `LANGUAGE` tag: with `"ja"`, Han characters that nothing in the lyrics decides are read as Japanese, as Kana elsewhere in the song would make them. Characters only Chinese uses still count as Chinese. Lyrics that need nothing (Latin, already romanized) come back as `null` with the reason, and a line that isn't a request gets an `error`. Nothing is written and nothing goes over the network.
+The romanized line always goes below the original, whatever `settings.romanization_layout` says, and timestamps are kept. `han_hint` (`"ja"`, `"zh"`, `"yue"` or `null`) is what the program knows about ambiguous Han characters, for example from a `LANGUAGE` tag: with `"ja"`, Han characters that nothing in the lyrics decides are read as Japanese, as Kana elsewhere in the song would make them. Characters only Chinese uses still count as Chinese. With `"yue"`, Chinese is read as Cantonese (Jyutping); lyrics in colloquial Cantonese are read so without it. `language` is then `"yue"`; a lyrembed that lists `yue` under `Romanizes` understands the hint. Lyrics that need nothing (Latin, already romanized) come back as `null` with the reason, and a line that isn't a request gets an `error`. Nothing is written and nothing goes over the network.
 
 ### D-Bus
 
@@ -332,9 +335,9 @@ The interface (`io.github.sobakah.lyrembed1` on `/io/github/sobakah/lyrembed`):
 
 | Call | What it does |
 |---|---|
-| `GetInfo() → a{sv}` | `Version`, `InterfaceVersion` (1), `MusicFolder` (empty when there is none), `RomanizationLayout` and `MaxFileCount` from the settings, `Romanizes` (the languages whose packages are installed: `ko`, `ja`, `zh`, `any`) |
+| `GetInfo() → a{sv}` | `Version`, `InterfaceVersion` (1), `MusicFolder` (empty when there is none), `RomanizationLayout` and `MaxFileCount` from the settings, `Romanizes` (the languages whose packages are installed: `ko`, `ja`, `zh`, `yue`, `any`) |
 | `ArtistAliases() → aas` | the artist alias groups in effect, as `--list-aliases` shows them |
-| `Romanize(s lyrics, s han_hint) → (s lyrics, s language, s reason)` | as `romanize --stdio`; `han_hint` is `""`, `"ja"` or `"zh"`, and `""` in the answer stands for `null` |
+| `Romanize(s lyrics, s han_hint) → (s lyrics, s language, s reason)` | as `romanize --stdio`; `han_hint` is `""`, `"ja"`, `"zh"` or `"yue"`, and `""` in the answer stands for `null` |
 | `OpenPage(s folder) → (s run, b opened)` | starts lyrembed's page on the folder (`""`: the folder picker) and opens it in your default browser; `opened` is false when no browser could be started. A page already open on that folder is shown again |
 | `ShowPage(s run) → b` | opens a page in the browser again, for a lost tab |
 | `FetchLyrics(s folder, a{sv} options) → s run` | `--auto` on a folder inside your music folder (`XDG_MUSIC_DIR` or `~/Music`); option `Romanize` (`b`, else `settings.auto_romanize`) |
@@ -377,9 +380,9 @@ Folders are named relative to `--root` (`"Artist/Album"`, `""` for the root); an
 
 | Call | What it does |
 |---|---|
-| `GET /api/v1/info` | `version`, `apiVersion` (1), `musicFolder` (the root), `romanizationLayout`, `maxFileCount`, `romanizes` (`ko`, `ja`, `zh`, `any`: the languages whose packages are installed) |
+| `GET /api/v1/info` | `version`, `apiVersion` (1), `musicFolder` (the root), `romanizationLayout`, `maxFileCount`, `romanizes` (`ko`, `ja`, `zh`, `yue`, `any`: the languages whose packages are installed) |
 | `GET /api/v1/aliases` | `{"groups": [[…], …]}`: the artist alias groups in effect, as `--list-aliases` shows them |
-| `POST /api/v1/romanize` | `{"lyrics": "…", "han_hint": "ja" \| "zh" \| null}` → `{"lyrics", "language", "reason"}`, as `romanize --stdio` |
+| `POST /api/v1/romanize` | `{"lyrics": "…", "han_hint": "ja" \| "zh" \| "yue" \| null}` → `{"lyrics", "language", "reason"}`, as `romanize --stdio` |
 | `POST /api/v1/pages` | `{"folder": "Artist/Album", "returnUrl": "…", "returnName": "cdport"}` (all optional) → `{"page", "url", "folder", "bulkRun", "returnUrl"}`: a page on that folder, at `url` for the browser; a page already open on the folder is returned again. `returnUrl` (a page on the caller's computer, `http://127.0.0.1:PORT/…`, or one given with `--allow-return`) adds **Done – back to NAME**, which ends that page |
 | `GET /api/v1/pages`, `GET /api/v1/pages/ID` | the open pages, or one; 404 once a page is done or gone |
 | `POST /api/v1/pages/ID/stop` | ends a page, as its **Done** would: gone at once, its bulk run finishes the current track |

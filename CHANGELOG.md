@@ -6,6 +6,14 @@ All notable changes to lyrembed are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Cantonese romanization in Jyutping** (with the optional package `ToJyutping`, part of
+  `lyrembed[all]`): lyrics written in colloquial Cantonese (`嘅`, `咗`, `喺`, `佢`, …) are
+  recognised and come out as `keoi5 dei6 hai2 dou6` instead of Mandarin Pīnyīn. For songs in
+  standard written Chinese, pick **Cantonese** under **Romanize…**; programs such as Jewelcase
+  can send the hint `yue` to `romanize --stdio`, D-Bus `Romanize` and `/api/v1/romanize`.
+
 ### Fixed
 
 - Romanized lines no longer keep vowel signs and other combining marks of the original script

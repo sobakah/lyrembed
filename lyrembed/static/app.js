@@ -1543,6 +1543,7 @@ function Romanizer({ text, onDone, onCancel }) {
     api('/romanizers', { lyrics: text }).then((c) => {
       setChoices(c);
       setBelow(c.below);
+      setHan(c.han);
       const usable = c.options.filter((o) => o.available);
       const detected = usable.find((o) => o.key === c.detected);
       setKey(detected ? detected.key : usable.length ? usable[0].key : '');
@@ -1571,7 +1572,8 @@ function Romanizer({ text, onDone, onCancel }) {
     </label>`)}
     ${key === 'mixed' && html`<div class="stack-tight">
       <span class="small"><b>Han characters</b> that nothing else decides:</span>
-      <label class="check"><input type="radio" name="han" checked=${han === 'zh'} onChange=${() => setHan('zh')} /><span>Chinese → Pīnyīn</span></label>
+      <label class="check"><input type="radio" name="han" checked=${han === 'zh'} onChange=${() => setHan('zh')} /><span>Mandarin → Pīnyīn</span></label>
+      ${choices.options.some((o) => o.key === 'yue' && o.available) && html`<label class="check"><input type="radio" name="han" checked=${han === 'yue'} onChange=${() => setHan('yue')} /><span>Cantonese → Jyutping</span></label>`}
       <label class="check"><input type="radio" name="han" checked=${han === 'ja'} onChange=${() => setHan('ja')} /><span>Japanese → Rōmaji</span></label>
     </div>`}
     <span class="small"><b>Layout</b></span>

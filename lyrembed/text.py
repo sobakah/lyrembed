@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import re
 import unicodedata
 from functools import lru_cache
@@ -42,6 +43,16 @@ try:
     HAS_ANYASCII = True
 except ImportError:
     HAS_ANYASCII = False
+
+# ToJyutping loads its dictionary on import (0.2 s), which every start of
+# lyrembed would pay; it is imported when Cantonese is first romanized.
+HAS_JYUTPING = importlib.util.find_spec("ToJyutping") is not None
+
+
+@lru_cache(maxsize=1)
+def _jyutping():
+    import ToJyutping
+    return ToJyutping
 
 
 @lru_cache(maxsize=1)
@@ -500,6 +511,28 @@ def _kakasi_han_coverage(fragment: str) -> float:
     return sum(1 for char in han if _kakasi_reads(char)) / len(han)
 
 
+# Characters of written colloquial Cantonese that Mandarin text does not use
+# (嘅 ge3, 咗 zo2, 喺 hai2, ...). A list, unlike the Japanese/Chinese evidence:
+# no character set standard separates the two. Left out because Mandarin
+# writes them too: 唔 (a hum), 係 (關係), 咩 (bleating), 喇 (喇叭), 囉 (囉嗦),
+# 嘞, 嘛, 咪, 吖, 乜, 掂, 郁.
+_CANTONESE_CHARS = frozenset("嘅咗喺啲冇嘢佢哋嚟睇嗰噉咁啱攞㗎搵揾諗谂瞓嘥唞喎冧嬲喐")
+# Two, so one quoted word in a Mandarin song does not make it Cantonese.
+_CANTONESE_MIN = 2
+
+
+# What a caller may know about Han characters (romanize --stdio, D-Bus).
+HAN_HINTS = ("ja", "zh", "yue")
+
+
+def is_cantonese(text: str) -> bool:
+    """Whether the lyrics are written in colloquial Cantonese. Most Cantopop
+    is written in standard Chinese and reads the same as Mandarin: False
+    then says nothing, and a caller's hint ("yue") decides."""
+    count = sum(1 for line in _lyric_lines(text) for char in line if char in _CANTONESE_CHARS)
+    return count >= _CANTONESE_MIN
+
+
 def _han_evidence(fragment: str, trust_ja: bool = False) -> str | None:
     """Look for proof that a Han run belongs to one writing system.
 
@@ -510,7 +543,7 @@ def _han_evidence(fragment: str, trust_ja: bool = False) -> str | None:
     runs were read as Pinyin. _romanize_japanese handles such a character.
     """
     votes = {_charset_evidence(char) for char in fragment if _char_class(char) == HAN}
-    if "zh" in votes:
+    if "zh" in votes or any(char in _CANTONESE_CHARS for char in fragment):
         return "zh"
     if "ja" in votes:
         return "ja"
@@ -591,6 +624,8 @@ def _convert_run(fragment: str, lang: str) -> str:
         return romanize_segment(fragment, "ja")
     if lang == "zh" and HAS_PYPINYIN:
         return romanize_segment(fragment, "zh")
+    if lang == "yue" and HAS_JYUTPING:
+        return romanize_segment(fragment, "yue")
     if HAS_ANYASCII:
         return romanize_segment(fragment, "any")
     return fragment
@@ -617,8 +652,10 @@ def _join_pieces(pieces: list[tuple[str, bool]]) -> str:
 
 
 def _plan_runs(segment: str, mode: str, han_default: str,
-               trust_ja: bool = True) -> list[tuple[str | None, str]]:
+               trust_ja: bool = True, chinese: str = "zh") -> list[tuple[str | None, str]]:
     """Map each script run to the backend that should convert it.
+
+    *chinese* ("zh" or "yue") reads the Han runs that are Chinese.
 
     A target of None means the fragment is left untouched. Adjacent runs with
     the same target are merged afterwards, which matters a great deal: kakasi
@@ -632,6 +669,7 @@ def _plan_runs(segment: str, mode: str, han_default: str,
         "ko": {HANGUL: "ko"},
         "ja": {KANA: "ja", HAN: "ja"},
         "zh": {HAN: "zh"},
+        "yue": {HAN: "yue"},
         "any": {HANGUL: "any", KANA: "any", HAN: "any", OTHER: "any"},
     }
 
@@ -643,6 +681,8 @@ def _plan_runs(segment: str, mode: str, han_default: str,
                 target = "ja"
             elif kind == HAN:
                 target = _resolve_han(runs, index, han_default, trust_ja)
+                if target == "zh":
+                    target = chinese
             elif kind == OTHER:
                 target = "any"
             else:
@@ -660,7 +700,8 @@ def _plan_runs(segment: str, mode: str, han_default: str,
     return merged
 
 
-def _run_plan(segment: str, mode: str, han_default: str, trust_ja: bool = True) -> str:
+def _run_plan(segment: str, mode: str, han_default: str, trust_ja: bool = True,
+              chinese: str = "zh") -> str:
     if not segment.strip():
         return segment
     # Composed before conversion: a separate voicing mark (か + U+3099) is
@@ -668,18 +709,19 @@ def _run_plan(segment: str, mode: str, han_default: str, trust_ja: bool = True) 
     pieces = [
         (_convert_run(unicodedata.normalize("NFC", fragment), target) if target else fragment,
          target is not None)
-        for target, fragment in _plan_runs(segment, mode, han_default, trust_ja)
+        for target, fragment in _plan_runs(segment, mode, han_default, trust_ja, chinese)
     ]
     return _join_pieces(pieces)
 
 
-def romanize_mixed_segment(segment: str, han_default: str = "zh", trust_ja: bool = True) -> str:
+def romanize_mixed_segment(segment: str, han_default: str = "zh", trust_ja: bool = True,
+                           chinese: str = "zh") -> str:
     """Romanize a segment that may contain several scripts at once.
 
     *trust_ja* is False when the surrounding text has no Kana; see
     ``_resolve_han``.
     """
-    return _run_plan(segment, "mixed", han_default, trust_ja)
+    return _run_plan(segment, "mixed", han_default, trust_ja, chinese)
 
 
 def romanize_single_segment(segment: str, lang: str) -> str:
@@ -689,10 +731,12 @@ def romanize_single_segment(segment: str, lang: str) -> str:
 
 # --- romanization ------------------------------------------------------------
 ROMANIZERS = {
-    "mixed": ("Mixed scripts (detect per segment)", lambda: HAS_KOREAN or HAS_KAKASI or HAS_PYPINYIN, "—"),
+    "mixed": ("Mixed scripts (detect per segment)",
+              lambda: HAS_KOREAN or HAS_KAKASI or HAS_PYPINYIN or HAS_JYUTPING, "—"),
     "ko": ("Korean (Hangul → Romaja)", lambda: HAS_KOREAN, "korean-romanizer"),
     "ja": ("Japanese (Kanji/Kana → Rōmaji)", lambda: HAS_KAKASI, "pykakasi"),
     "zh": ("Mandarin (Hanzi → Pīnyīn)", lambda: HAS_PYPINYIN, "pypinyin"),
+    "yue": ("Cantonese (Hanzi → Jyutping)", lambda: HAS_JYUTPING, "ToJyutping"),
     "any": ("Universal (anyascii)", lambda: HAS_ANYASCII, "anyascii"),
 }
 
@@ -797,6 +841,14 @@ def _anyascii_char(char: str) -> str:
     return char
 
 
+def _romanize_cantonese(segment: str) -> str:
+    """Jyutping with tone numbers, read in context (銀行 ngan4 hong4, 行人
+    hang4 jan4). A character ToJyutping has no reading for stays as it is."""
+    pieces = [(reading, True) if reading else (char, False)
+              for char, reading in _jyutping().get_jyutping_list(segment)]
+    return _join_pieces(pieces)
+
+
 def romanize_segment(segment: str, lang: str) -> str:
     if not segment.strip():
         return segment
@@ -807,6 +859,8 @@ def romanize_segment(segment: str, lang: str) -> str:
             result = _romanize_japanese(segment)
         elif lang == "zh" and HAS_PYPINYIN:
             result = " ".join(token[0] for token in pinyin(segment, style=Style.TONE))
+        elif lang == "yue" and HAS_JYUTPING:
+            result = _romanize_cantonese(segment)
         elif lang == "any" and HAS_ANYASCII:
             result = "".join(_anyascii_char(char) for char in segment)
         else:
@@ -825,15 +879,20 @@ def romanize_lyrics(lyrics: str, lang: str, han_default: str = "zh",
                     keep_original: bool = False) -> str:
     """Romanize every line, preserving LRC timestamps.
 
+    *han_default* ("zh", "yue" or "ja") reads the Han runs nothing else
+    decides in mixed mode. Chinese runs are read as Cantonese when it is
+    "yue" or the lyrics are written in colloquial Cantonese.
+
     With *keep_original* each changed line is kept and followed by its
     romanization under the same timestamp, which players supporting
     multi-line LRC show as a pair. Unchanged lines are not duplicated.
     """
     trust_ja = contains_kana(lyrics)
+    chinese = "yue" if lang == "mixed" and (han_default == "yue" or is_cantonese(lyrics)) else "zh"
 
     def convert(segment: str) -> str:
         if lang == "mixed":
-            return romanize_mixed_segment(segment, han_default, trust_ja)
+            return romanize_mixed_segment(segment, han_default, trust_ja, chinese)
         return romanize_single_segment(segment, lang)
 
     lines = lyrics.splitlines()
@@ -911,11 +970,13 @@ def detect_script(text: str, han_hint: str | None = None) -> str | None:
 
 
 def _asian_languages(text: str, han_hint: str | None = None) -> tuple[set[str], bool]:
-    """The Asian languages in the lyrics ("ko", "ja", "zh"), and whether
-    other non-Latin letters occur. *han_hint* "ja" (a caller's outside
+    """The Asian languages in the lyrics ("ko", "ja", "zh", "yue"), and
+    whether other non-Latin letters occur. *han_hint* "ja" (a caller's outside
     knowledge, such as a LANGUAGE tag) reads Han runs that nothing in the
     text decides as Japanese, as Kana elsewhere would; it never overrides
-    Chinese evidence."""
+    Chinese evidence. Chinese is Cantonese with the hint "yue" or when the
+    text is written in colloquial Cantonese, which the hint "zh" does not
+    outweigh: standard written Chinese is read either way."""
     asian: set[str] = set()
     has_other = False
     trust_ja = contains_kana(text)
@@ -948,6 +1009,8 @@ def _asian_languages(text: str, han_hint: str | None = None) -> tuple[set[str], 
     if undecided:
         japanese = trust_ja or han_hint == "ja"
         asian.add("ja" if japanese and "zh" not in asian else "zh")
+    if "zh" in asian and (han_hint == "yue" or is_cantonese(text)):
+        asian = (asian - {"zh"}) | {"yue"}
     return asian, has_other
 
 
@@ -956,5 +1019,5 @@ def missing_packages(text: str, han_hint: str | None = None) -> list[str]:
     installed. Mixed mode reported "already romanized" when they were all
     missing, and half-converted lyrics when some were."""
     asian, _ = _asian_languages(text, han_hint)
-    return [ROMANIZERS[lang][2] for lang in ("ko", "ja", "zh")
+    return [ROMANIZERS[lang][2] for lang in ("ko", "ja", "zh", "yue")
             if lang in asian and not ROMANIZERS[lang][1]()]

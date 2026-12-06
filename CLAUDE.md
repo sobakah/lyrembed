@@ -171,11 +171,24 @@ hard to spot.
   lacks 17 JIS X 0208 kanji). On a line with Kana, a Han run separated by punctuation or spaces
   counts as Japanese. A line of shared characters alone (`約束`) says nothing: `_asian_languages`
   lets the rest decide, Japanese when the text has Kana and no proof of Chinese.
+- **Cantonese is the one hand-kept list** (`text._CANTONESE_CHARS`): no character set separates it
+  from Mandarin. Only characters Mandarin never writes (the comment names those left out: `唔`,
+  `係`, `喇`, ...); two occurrences make lyrics Cantonese (`is_cantonese`), one does not. Most
+  Cantopop is standard written Chinese, so absence proves nothing: the hint `yue` or the page's
+  choice decides. Chinese becomes `yue` in `_asian_languages` and, in mixed mode, `_plan_runs`'
+  `chinese`; colloquial characters outweigh the hint `zh`.
 - **Romanization works on script runs, never whole lines** (a second backend destroys the first's
   output), but adjacent runs with the same target language are merged first (`見` reads `ken`,
   `見つけた` reads `mitsu`). `text._plan_runs` does both; route new paths through it.
 - **Non-letters are `KEEP`**: `text._char_class` tests `isalpha()`, not `isascii()`. `・` is `KEEP`;
-  `ー` counts as Kana only next to Kana (`_char_classes`).
+  `ー` counts as Kana only next to Kana (`_char_classes`). Combining marks (category M, not
+  `isalpha()`) take their letter's class there, or they stay in the Latin text (`p्yाr`); anyascii's
+  `""` drops a mark but keeps an unknown letter (`_anyascii_char`).
+- **Thai, Lao, Khmer and Burmese are `UNROMANIZED`** (`_UNROMANIZED_SCRIPTS`): no word spaces,
+  vowels written before their consonant, so anyascii's letter-by-letter Latin is wrong (`เธอ` →
+  `etho`). They stay as written with the reason "no romanizer for Thai" until a backend that
+  segments words works on the owner's Python (pythainlp's rules misspell common words; its model
+  needs onnxruntime).
 - **Latin vs. original is counted per lyric line**, not per letter (one Hangul or Han character is
   a syllable). `text._lyric_lines` drops LRC tags and credit lines. `[MIXED]` means two Asian
   scripts (`detect_script == "mixed"`), not Asian plus English.
@@ -187,7 +200,9 @@ hard to spot.
   checks for `romanize` before the normal parser (else it is a folder name). The layout is always
   "below" (`core.romanize_for_display`). Both use the built-in settings, not the owner's file, so
   they give the same answer. `han_hint` only settles undecided Han runs, as Kana would, and never
-  outweighs Chinese evidence (`我爱你` must not come out in Rōmaji).
+  outweighs Chinese evidence (`我爱你` must not come out in Rōmaji); `yue` reads Chinese as
+  Cantonese. `yue` in `GetInfo`'s `Romanizes` is how a caller learns the hint is understood: older
+  versions refuse it on D-Bus and the network API, so the interface version stays 1.
 
 **Searching**
 

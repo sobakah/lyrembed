@@ -3333,7 +3333,67 @@ def anyascii_of(char: str) -> str:
 
 @pytest.mark.skipif(not text.HAS_KAKASI, reason="pykakasi not installed")
 def test_a_separate_voicing_mark_is_read_with_its_kana():
-    assert text.romanize_lyrics("がんばって", "mixed") == "ganbatte"
+    assert text.romanize_lyrics("か\u3099んばって", "mixed") == "ganbatte"
+
+
+COLLOQUIAL_CANTONESE = "[00:01.00]你係我嘅寶貝\n[00:02.00]佢哋喺度等你"
+
+
+def test_colloquial_cantonese_is_recognised_and_standard_chinese_is_not():
+    assert text.detect_script(COLLOQUIAL_CANTONESE) == "yue"
+    # Written Chinese reads the same in Mandarin: only a hint says Cantonese.
+    assert text.detect_script("[00:01.00]我愛你 銀行") == "zh"
+    assert text.detect_script("[00:01.00]我愛你 銀行", "yue") == "yue"
+    # One colloquial character can be a quoted word in a Mandarin song.
+    assert text.detect_script("[00:01.00]我嘅歌 沒有了") == "zh"
+    # The text outweighs a hint "zh" (a LANGUAGE tag of zho).
+    assert text.detect_script(COLLOQUIAL_CANTONESE, "zh") == "yue"
+    # The hint does not make Japanese Chinese.
+    assert text.detect_script("[00:01.00]約束 ありがとう", "yue") == "ja"
+    assert text.detect_script("[00:01.00]佢嘅愛 ありがとう\n[00:02.00]喺度") == "mixed"
+
+
+@pytest.mark.skipif(not text.HAS_JYUTPING, reason="ToJyutping not installed")
+def test_cantonese_comes_out_in_jyutping():
+    assert core.romanize_for_display(COLLOQUIAL_CANTONESE) == (
+        "[00:01.00]你係我嘅寶貝\n[00:01.00]nei5 hai6 ngo5 ge3 bou2 bui3\n"
+        "[00:02.00]佢哋喺度等你\n[00:02.00]keoi5 dei6 hai2 dou6 dang2 nei5", "yue", "")
+    # Read in context: 行 is hong4 in 銀行, hang4 in 行人.
+    lyrics, language, _ = core.romanize_for_display("[00:01.00]銀行 行人", "yue")
+    assert language == "yue" and lyrics.endswith("ngan4 hong4 hang4 jan4")
+    assert core.auto_romanize("佢係我嘅寶貝") == ("keoi5 hai6 ngo5 ge3 bou2 bui3", "")
+    # A character without a Cantonese reading stays.
+    assert text.romanize_segment("𠮷野", "yue") == "𠮷 je5"
+
+
+@pytest.mark.skipif(not (text.HAS_JYUTPING and text.HAS_KAKASI),
+                    reason="needs ToJyutping and pykakasi")
+def test_cantonese_next_to_japanese_in_mixed_mode():
+    lyrics, language, _ = core.romanize_for_display("[00:01.00]佢嘅愛 ありがとう\n[00:02.00]喺度")
+    assert language == "mixed" and "keoi5 ge3 oi3 arigatou" in lyrics
+    # The page's choice for Han characters nothing else decides.
+    assert text.romanize_lyrics("約束", "mixed", "yue") == "joek3 cuk1"
+
+
+def test_cantonese_without_its_package_says_so(monkeypatch):
+    monkeypatch.setattr(text, "HAS_JYUTPING", False)
+    assert core.romanize_for_display(COLLOQUIAL_CANTONESE) == (None, "yue", "'ToJyutping' is not installed")
+
+
+def test_the_cantonese_hint_is_understood_where_jewelcase_sends_it(monkeypatch):
+    monkeypatch.setattr(text, "HAS_JYUTPING", False)       # answers without romanizing
+    [answer] = _romanize_lines('{"id": 1, "lyrics": "[00:01.00]我愛你", "han_hint": "yue"}')
+    assert answer["language"] == "yue"
+    service = bus_service()
+    assert service.call("Romanize", "ss", ("[00:01.00]我愛你", "yue"), "c") is None
+    assert drain(service, 1) == [("return", "c", "sss", ("", "yue", "'ToJyutping' is not installed"))]
+    assert web.api_romanize({"lyrics": "[00:01.00]我愛你", "han_hint": "yue"})["language"] == "yue"
+
+
+def test_the_page_preselects_cantonese_for_mixed_mode(monkeypatch):
+    monkeypatch.setattr(text, "HAS_JYUTPING", True)
+    assert web.WebSession.romanizers(COLLOQUIAL_CANTONESE)["han"] == "yue"
+    assert web.WebSession.romanizers("[00:01.00]我愛你")["han"] == "zh"
 
 
 
@@ -3414,7 +3474,7 @@ def test_dbus_info_says_what_jewelcase_reads_from_the_config(config_home, music)
     assert signature == "a{sv}" and info["Version"] == ("s", config.__version__)
     assert info["InterfaceVersion"] == ("u", 1) and info["MusicFolder"] == ("s", str(music.resolve()))
     assert info["RomanizationLayout"] == ("s", "below") and info["MaxFileCount"] == ("u", 400)
-    assert info["Romanizes"][0] == "as" and set(info["Romanizes"][1]) <= {"ko", "ja", "zh", "any"}
+    assert info["Romanizes"][0] == "as" and set(info["Romanizes"][1]) <= {"ko", "ja", "zh", "yue", "any"}
 
 
 def test_dbus_info_fits_its_types(config_home, monkeypatch):

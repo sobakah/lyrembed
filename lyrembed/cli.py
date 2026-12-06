@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import batch, config, core, providers, tagging, ui
+from . import batch, config, core, providers, tagging, text, ui
 from .config import __version__
 from .tagging import MetadataCache
 
@@ -323,9 +323,9 @@ def romanize_parser() -> argparse.ArgumentParser:
             "Romanize lyrics for display in another program, without writing "
             "anything and without network access. With --stdio it reads one JSON "
             'object per line from standard input, {"id": ..., "lyrics": "...", '
-            '"han_hint": "ja" | "zh" | null}, and answers each with one line, '
+            '"han_hint": "ja" | "zh" | "yue" | null}, and answers each with one line, '
             '{"id": ..., "lyrics": "..." | null, "language": "ko" | "ja" | "zh" | '
-            '"mixed" | "any" | null, "reason": "..."}: the lyrics with each '
+            '"yue" | "mixed" | "any" | null, "reason": "..."}: the lyrics with each '
             "romanized line under its original (timestamps kept), or null and why "
             "they were left alone. It runs until standard input ends."
         ),
@@ -350,7 +350,7 @@ def romanize_stdio(stdin, stdout) -> None:
             answer["id"] = request.get("id")
             hint = request.get("han_hint")
             lyrics, language, reason = core.romanize_for_display(
-                request["lyrics"], hint if hint in ("ja", "zh") else None)
+                request["lyrics"], hint if hint in text.HAN_HINTS else None)
             answer.update(lyrics=lyrics, language=language, reason=reason)
         except (ValueError, TypeError) as exc:
             answer.update(lyrics=None, language=None, error=str(exc))

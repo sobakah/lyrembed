@@ -324,10 +324,11 @@ def romanize_for_display(lyrics: str, han_hint: str | None = None) -> tuple[str 
 
     Unlike :func:`auto_romanize` the layout is always "below", whatever the
     config says: the player needs the original to pair the lines, and it
-    writes nothing. *han_hint* ("ja" or "zh") is what the player knows from
-    elsewhere (Kana in other songs of the album, a LANGUAGE tag): it decides
-    Han runs nothing else disambiguates, so Kanji-only lyrics can come out
-    Japanese, but never outweighs Chinese evidence in the text. Returns
+    writes nothing. *han_hint* ("ja", "zh" or "yue") is what the player
+    knows from elsewhere (Kana in other songs of the album, a LANGUAGE tag,
+    the artist's genres): it decides Han runs nothing else disambiguates, so
+    Kanji-only lyrics can come out Japanese and standard written Chinese
+    Cantonese, but never outweighs evidence in the text. Returns
     (lyrics, language, "") or (None, language or None, reason it was left
     alone).
     """
@@ -342,7 +343,7 @@ def romanize_for_display(lyrics: str, han_hint: str | None = None) -> tuple[str 
                else [] if available() else [package])
     if missing:
         return None, key, _not_installed(missing)
-    han_default = han_hint if han_hint in ("ja", "zh") else "zh"
+    han_default = han_hint if han_hint in text.HAN_HINTS else "zh"
     result = text.romanize_lyrics(lyrics, key, han_default, keep_original=True)
     if result == lyrics:
         return None, key, "already romanized"

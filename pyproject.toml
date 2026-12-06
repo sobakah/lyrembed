@@ -22,6 +22,7 @@ romanization = [
     "pypinyin>=0.49",
     "korean-romanizer>=0.25",
     "anyascii>=0.3",
+    "ToJyutping>=3.2",
 ]
 providers = ["syncedlyrics>=0.7"]
 all = [
@@ -29,6 +30,7 @@ all = [
     "pypinyin>=0.49",
     "korean-romanizer>=0.25",
     "anyascii>=0.3",
+    "ToJyutping>=3.2",
     "syncedlyrics>=0.7",
 ]
 dev = ["pytest>=7", "pyflakes>=3"]
