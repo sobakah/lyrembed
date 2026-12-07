@@ -510,7 +510,8 @@ steps in the shared block above.
   too. Jewelcase caches romanizations by the lyrics text (`romanizer.rs`), so the key needs the
   hint and lyrembed's version, or old Pīnyīn stays. Jewelcase ignores the answer's `language`, so
   `yue` there breaks nothing (checked in its code, not run).
-- **Thai** (also Lao, Khmer, Burmese) is left as written. Tried on Python 3.15: pythainlp 5.4
+- **Thai** (also Lao, Khmer, Burmese) is left as written. A nice-to-have for the owner, who
+  rarely listens to Thai songs: not to be started unasked. Tried on Python 3.15: pythainlp 5.4
   (Apache-2.0, 67 MB) with `royin` misspells common words (`สวัสดี` → `swatdi`, `ใคร` → `khain`,
   `หัวใจ` → `uachai`, `เพลง` → `phenng`); `lookup` gave the same without its downloaded corpus
   (not tried with it); `thai2rom_onnx` needs onnxruntime and tltk does not build, neither has
