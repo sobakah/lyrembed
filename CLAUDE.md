@@ -176,7 +176,8 @@ hard to spot.
   `係`, `喇`, ...); two occurrences make lyrics Cantonese (`is_cantonese`), one does not. Most
   Cantopop is standard written Chinese, so absence proves nothing: the hint `yue` or the page's
   choice decides. Chinese becomes `yue` in `_asian_languages` and, in mixed mode, `_plan_runs`'
-  `chinese`; colloquial characters outweigh the hint `zh`.
+  `chinese`; colloquial characters outweigh the hint `zh`. Jewelcase Mobile copies the list and the
+  threshold (`rust/src/cjk.rs`, `CANTONESE_CHARS`): a change here is one there.
 - **Romanization works on script runs, never whole lines** (a second backend destroys the first's
   output), but adjacent runs with the same target language are merged first (`見` reads `ken`,
   `見つけた` reads `mitsu`). `text._plan_runs` does both; route new paths through it.
@@ -201,8 +202,9 @@ hard to spot.
   "below" (`core.romanize_for_display`). Both use the built-in settings, not the owner's file, so
   they give the same answer. `han_hint` only settles undecided Han runs, as Kana would, and never
   outweighs Chinese evidence (`我爱你` must not come out in Rōmaji); `yue` reads Chinese as
-  Cantonese. `yue` in `GetInfo`'s `Romanizes` is how a caller learns the hint is understood: older
-  versions refuse it on D-Bus and the network API, so the interface version stays 1.
+  Cantonese. `yue` in `GetInfo`'s `Romanizes` (`romanizes` on the network API) is how a caller
+  learns the hint is understood: older versions refuse it there, so the interface version stays 1.
+  For `romanize --stdio`, Jewelcase looks for `"yue"`, quoted, in `lyrembed romanize --help`.
 
 **Searching**
 
@@ -500,16 +502,10 @@ steps in the shared block above.
 
 - D-Bus activation by dbus-broker itself (service file installed, nothing started by hand) is not
   known to have been checked; a private dbus-daemon and a hand-started `--dbus` were.
-- **Jewelcase's side of Cantonese** (a session in the Jewelcase repository, when the owner asks):
-  Spotify songs get their lyrics from LRCLIB and are romanized without a hint, so Cantopop in
-  standard written Chinese still comes out in Pīnyīn. Jewelcase should send `han_hint` `yue` when
-  `Romanizes` (D-Bus `GetInfo`, `/api/v1/info`) contains `yue`: for a file whose `LANGUAGE` tag is
-  `yue` (`lyrics/src/lib.rs`'s `han_hint` maps it to `zh` today), and for a Spotify song whose
-  artist's genres name Cantopop or Hong Kong (`spotify/library.rs` keeps them; whether Spotify
-  still fills them in is unchecked). Not the ISRC's country: Hong Kong labels release Mandarin
-  too. Jewelcase caches romanizations by the lyrics text (`romanizer.rs`), so the key needs the
-  hint and lyrembed's version, or old Pīnyīn stays. Jewelcase ignores the answer's `language`, so
-  `yue` there breaks nothing (checked in its code, not run).
+- **Cantonese without ToJyutping**: lyrics in colloquial Cantonese get "'ToJyutping' is not
+  installed" and no romanization, also with the hint `zh` (the text outweighs it); up to 1.2.0 they
+  got Pīnyīn. Jewelcase asks again with `zh` when `yue` gives nothing, which helps only standard
+  written Chinese. Whether Pīnyīn should be the fallback is the owner's to decide.
 - **Thai** (also Lao, Khmer, Burmese) is left as written. A nice-to-have for the owner, who
   rarely listens to Thai songs: not to be started unasked. Tried on Python 3.15: pythainlp 5.4
   (Apache-2.0, 67 MB) with `royin` misspells common words (`สวัสดี` → `swatdi`, `ใคร` → `khain`,

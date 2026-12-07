@@ -3265,10 +3265,13 @@ def test_romanize_stdio_answers_every_line_and_survives_bad_ones():
     assert answers[3]["lyrics"] is None
 
 
-def test_romanize_help_names_stdio_which_jewelcase_looks_for(capsys):
+def test_romanize_help_names_stdio_which_jewelcase_looks_for(capsys, monkeypatch):
+    # Jewelcase sends the hint "yue" only when the help names it, quoted.
+    monkeypatch.setenv("COLUMNS", "40")
     with pytest.raises(SystemExit):
         cli.main(["romanize", "--help"])
-    assert "--stdio" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "--stdio" in out and '"yue"' in out
 
 
 @pytest.mark.skipif(not text.HAS_KOREAN, reason="korean-romanizer not installed")
