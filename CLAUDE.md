@@ -517,6 +517,10 @@ steps in the shared block above.
   wheels for 3.15. Worth trying again: `lookup` with its corpus, or the model once onnxruntime
   supports the Python in use. A backend goes in as `th` beside `yue`, with `UNROMANIZED` dropped for
   Thai.
+  Searching for romanized Thai instead does not help: LRCLIB free-text searches for twelve popular
+  Thai artists (2026-12-07) returned 201 records in Thai script and 31 in Latin letters, all of
+  them English songs or English versions, none a romanization. NetEase's `romalrc` was not
+  measured for Thai.
 - **Cantonese limits**: recognised only from colloquial characters; Yale with tone marks instead
   of Jyutping was not wanted for now. The page's Romanize dialog with the Cantonese choices was not
   clicked through (API tests only).
