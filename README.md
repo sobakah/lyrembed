@@ -65,7 +65,16 @@ python3 pipx.pyz install pipx && rm pipx.pyz
 ~/.local/bin/pipx install "lyrembed[all] @ git+https://github.com/sobakah/lyrembed.git"
 ```
 
-cdport runs in a toolbox there. If you want *Import a CD* on lyrembed's page, run `lyrembed --install` inside that toolbox: the app menu then starts lyrembed there, where it finds cdport. The page still opens in your normal browser.
+#### With cdport
+
+cdport runs in a toolbox, because cyanrip has to be built there. For *Import a CD* and cdport's lyrics step:
+
+1. Set up the toolbox as [cdport's README](https://github.com/sobakah/cdport#fedora-silverblue-bluefin-and-other-image-based-systems) says, and leave out its line for lyrembed. The toolbox shares your home folder, and with it the lyrembed installed above.
+2. Run `lyrembed --install` inside the toolbox, not on the host. The app menu and the D-Bus service then start lyrembed there, where it finds a cdport that can rip.
+
+- The page still opens in your normal browser.
+- The toolbox needs your system's Fedora release, or lyrembed's Python isn't there and lyrembed doesn't start.
+- Don't install lyrembed a second time in the toolbox: it would replace the one on the host.
 
 ## Use the page
 
