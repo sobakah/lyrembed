@@ -44,6 +44,8 @@ const FLOW = [['folder', tr('Folder'), 'folder'], ['library', tr('Tracks'), 'lis
   ['edit', tr('Edit'), 'pencil']];
 // Set before the page reloads in another language, to come back to Settings.
 const LANGUAGE_CHANGED = 'lyrembed-language-changed';
+// Artist aliases typed but not saved when it does.
+const ALIAS_DRAFT = 'lyrembed-alias-draft';
 
 function lengthLabel(c) {
   if (c.diff !== null) return c.diff ? `±${c.diff} s` : tr('length OK');
@@ -74,17 +76,18 @@ function PlayIcon({ playing, size = 16 }) {
 }
 
 // --- app ----------------------------------------------------------------------
-function takeLanguageChanged() {
+// What the page left for itself before a reload; null when there is nothing.
+function takeStored(key) {
   try {
-    const changed = sessionStorage.getItem(LANGUAGE_CHANGED);
-    sessionStorage.removeItem(LANGUAGE_CHANGED);
-    return !!changed;
-  } catch { return false; }
+    const value = sessionStorage.getItem(key);
+    sessionStorage.removeItem(key);
+    return value;
+  } catch { return null; }
 }
 
 function App() {
   const [library, setLibrary] = useState(null);
-  const [view, setView] = useState(() => ({ name: takeLanguageChanged() ? 'settings' : 'library' }));
+  const [view, setView] = useState(() => ({ name: takeStored(LANGUAGE_CHANGED) ? 'settings' : 'library' }));
   const [picker, setPicker] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [stopped, setStopped] = useState(false);
@@ -115,7 +118,8 @@ function App() {
         setLibrary(lib);
         if (first) setRomanizeOnSave(lib.autoRomanize);
         if (lib.imported) notify(tr('Imported {album}: here it is.', { album: lib.imported }));
-        if (!lib.folder && !lib.importing) setPicker(true);
+        // Not over Settings, where a changed language leads back to.
+        if (!lib.folder && !lib.importing && view.name !== 'settings') setPicker(true);
         if (lib.importing) setTimeout(() => loadLibrary(false), 1000);
       })
       .catch((err) => setLoadError(err.message));
@@ -1145,10 +1149,13 @@ function fieldText(setting, value) {
   return String(value);
 }
 
+// A lyrembed still running after its update may send no labels.
+const choiceLabels = (setting) => setting.choiceLabels || setting.choices.map(String);
+
 // A setting's value in words, for the way back to the default.
 function valueText(setting, value) {
   if (setting.kind === 'bool') return value ? tr('on') : tr('off');
-  if (setting.choices) return setting.choiceLabels[setting.choices.indexOf(value)] || String(value);
+  if (setting.choices) return choiceLabels(setting)[setting.choices.indexOf(value)] || String(value);
   return (setting.kind === 'list' ? value.join(', ') : String(value)) || tr('empty');
 }
 
@@ -1173,6 +1180,7 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
   const [edits, setEdits] = useState({});
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const aliasDraft = useRef(null);
 
   useEffect(() => { api('/settings').then(setData).catch((err) => setError(err.message)); }, []);
   if (!data) return error ? html`<p class="note note-error">${error}</p>` : html`<p class="muted">${tr('Loading the settings…')}</p>`;
@@ -1199,7 +1207,10 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
       const result = await api('/settings', { changes });
       if (changes.some((c) => c.section === 'settings' && c.key === 'language')) {
         // The page gets its texts when it loads.
-        try { sessionStorage.setItem(LANGUAGE_CHANGED, '1'); } catch { /* it opens on the tracks instead */ }
+        try {
+          sessionStorage.setItem(LANGUAGE_CHANGED, '1');
+          if (aliasDraft.current !== null) sessionStorage.setItem(ALIAS_DRAFT, aliasDraft.current);
+        } catch { /* it opens on the tracks instead */ }
         location.reload();
         return;
       }
@@ -1221,7 +1232,7 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
       ? html`<input type="checkbox" class="switch" role="switch" id=${id(s)} checked=${current} onChange=${(e) => set(s, e.target.checked)} />`
       : s.choices
         ? html`<select id=${id(s)} value=${String(current)} onChange=${(e) => set(s, s.kind === 'int' ? Number(e.target.value) : e.target.value)}>
-            ${s.choices.map((c, i) => html`<option value=${String(c)}>${s.choiceLabels[i]}</option>`)}</select>`
+            ${s.choices.map((c, i) => html`<option value=${String(c)}>${choiceLabels(s)[i]}</option>`)}</select>`
         : s.kind === 'list'
           ? html`<textarea id=${id(s)} class="mono" rows=${Math.max(2, String(current).split('\n').length)} value=${current}
               onInput=${(e) => set(s, e.target.value)}></textarea>`
@@ -1229,13 +1240,13 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
               inputmode=${s.kind === 'int' || s.kind === 'float' ? 'decimal' : null} onInput=${(e) => set(s, e.target.value)} />`;
     return html`<div class="setting" key=${id(s)}>
       <div class="stack-tight grow">
-        <label for=${id(s)}><b>${s.name}</b> <span class="mono muted small">${id(s)}</span>
+        <label for=${id(s)}><b>${s.name || s.key}</b> <span class="mono muted small">${id(s)}</span>
           ${changed && html` <span class="badge b-script">${tr('changed')}</span>`}</label>
         ${s.help && html`<span class="muted small">${s.help}</span>`}
         ${s.kind !== 'bool' && control}
         ${s.kind === 'list' && html`<span class="muted small">${tr('One per line.')}</span>`}
         ${problems[id(s)] && html`<span class="small" style=${{ color: 'var(--bad)' }}>${/* Translators: {problem} is "needs a number" and the like */
-          tr('{setting} {problem}.', { setting: s.name, problem: problems[id(s)] })}</span>`}
+          tr('{setting} {problem}.', { setting: s.name || s.key, problem: problems[id(s)] })}</span>`}
         ${notDefault && html`<span><button class="btn-link" onClick=${() => set(s, fieldText(s, s.default))}>${tr('Back to the default ({value})', { value: valueText(s, s.default) })}</button></span>`}
       </div>
       ${s.kind === 'bool' && control}
@@ -1256,7 +1267,7 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
     ${data.groups.map((g, i) => (i < 3
       ? html`<section class="group" key=${g.name}><h2>${g.name}</h2><div class="card">${g.settings.map(field)}</div></section>`
       : html`<details class="card" key=${g.name}><summary><h2>${g.name}</h2></summary>${g.settings.map(field)}</details>`))}
-    <${AliasEditor} notify=${notify} />
+    <${AliasEditor} notify=${notify} unsaved=${aliasDraft} />
     <div class="card pad bar save-bar">
       <span class="grow">${changes.length ? trn('{n} unsaved change', '{n} unsaved changes', changes.length) : tr('No unsaved changes')}
         ${Object.keys(problems).length > 0 && html`<span style=${{ color: 'var(--bad)' }}> · ${tr('fix the marked fields first')}</span>`}</span>
@@ -1267,7 +1278,8 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
   </div>`;
 }
 
-function AliasEditor({ notify }) {
+// *unsaved* is a ref: the typed text while it differs from the saved groups, else null.
+function AliasEditor({ notify, unsaved }) {
   const [data, setData] = useState(null);
   const [draft, setDraft] = useState(null);
   const [filter, setFilter] = useState('');
@@ -1275,12 +1287,13 @@ function AliasEditor({ notify }) {
 
   const asText = (groups) => groups.map((g) => g.join(' = ')).join('\n');
   useEffect(() => {
-    api('/aliases').then((d) => { setData(d); setDraft(asText(d.user)); }).catch((err) => setError(err.message));
+    api('/aliases').then((d) => { setData(d); setDraft(takeStored(ALIAS_DRAFT) ?? asText(d.user)); }).catch((err) => setError(err.message));
   }, []);
   if (!data) return error ? html`<p class="note note-error">${error}</p>` : null;
 
   const groups = draft.split('\n').map((line) => line.split('=').map((n) => n.trim()).filter(Boolean)).filter((g) => g.length);
   const changed = asText(groups) !== asText(data.user);
+  unsaved.current = changed ? draft : null;
   const lonely = groups.find((g) => g.length === 1);
   const needle = filter.trim().toLowerCase();
   const shown = needle ? data.builtin.filter((g) => g.some((n) => n.toLowerCase().includes(needle))) : data.builtin;

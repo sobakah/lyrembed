@@ -222,8 +222,9 @@ def _serve_network(args: argparse.Namespace) -> int:
         # Where each new page opens; the picker otherwise.
         try:
             start = mode.inside(Path(args.path))
-        except servermode.OutsideRoot as exc:
-            ui.error(str(exc))
+        except servermode.OutsideRoot:
+            ui.error(tr("'{folder}' is outside {root}, the only folder this server shows.",
+                        folder=args.path, root=mode.root))
             return 2
     try:
         return web.serve_network(mode, start)

@@ -1,5 +1,5 @@
 // The editor's LRC functions (lyrembed/static/lrc.js). Run by pytest through
-// test_lrc_editor_functions, or directly: node --test tests/lrc.test.mjs
+// test_page_scripts, or directly: node --test tests/lrc.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parse, currentLines, applyShift, stampLine, formatStamp, playTime, nearestTime } from '../lyrembed/static/lrc.js';

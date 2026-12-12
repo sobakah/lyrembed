@@ -467,7 +467,7 @@ def query_lrclib(title: str, artist: str, album: str, duration: int, report: Sea
             # Only a record for this very track says anything about it; a
             # fuzzy /search hit may be another song's instrumental.
             if endpoint == "get":
-                report.mark_instrumental("LRCLIB", "exact match")
+                report.mark_instrumental("LRCLIB", tr("exact match"))
             elif (_same_version(title, item.get("trackName") or "")
                   and matches_artist(clean_a, item.get("artistName") or "")):
                 report.mark_instrumental("LRCLIB", item.get("trackName") or "")

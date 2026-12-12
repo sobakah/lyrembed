@@ -1673,7 +1673,8 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             return self.server.mode.relative(raw)
         except servermode.OutsideRoot as exc:
-            raise ApiError(403, str(exc)) from exc
+            raise ApiError(403, tr("'{folder}' is outside {root}, the only folder this server shows.",
+                                   folder=raw, root=self.server.mode.root)) from exc
 
     def _page_view(self, session: WebSession) -> dict:
         assert self.server.mode is not None
@@ -1718,7 +1719,7 @@ class _Handler(BaseHTTPRequestHandler):
                     # run finishes the current track in the background.
                     pages.pages.pop(session.page_id, None)
             if session is None:
-                raise ApiError(404, "There is no such page (any more): it was done or closed.")
+                raise ApiError(404, tr("There is no such page (any more): it was done or closed."))
             view = self._page_view(session)
             if match.group(2):
                 threading.Thread(target=session.close, name="lyrembed-page-stop", daemon=True).start()
@@ -1741,7 +1742,7 @@ class _Handler(BaseHTTPRequestHandler):
             with pages.lock:
                 run = pages.runs.get(match.group(1))
             if run is None:
-                raise ApiError(404, "There is no such run (any more).")
+                raise ApiError(404, tr("There is no such run (any more)."))
             if method == "POST" and match.group(2):
                 run.job.stop.set()
                 return run.view(mode.root)

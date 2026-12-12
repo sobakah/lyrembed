@@ -109,6 +109,10 @@ msgid_plural "In effect: {n} groups"
 msgstr[0] "Wirksam: {n} Gruppe"
 msgstr[1] "Wirksam: {n} Gruppen"
 
+#: cli.py web.py
+msgid "'{folder}' is outside {root}, the only folder this server shows."
+msgstr "„{folder}“ liegt außerhalb von {root}, dem einzigen Ordner, den dieser Server zeigt."
+
 #: cli.py
 msgid "Cannot listen at {address}: {error}"
 msgstr "An {address} kann nicht gelauscht werden: {error}"
@@ -1114,6 +1118,10 @@ msgid "Rate limited (HTTP 429): too many requests, try again later"
 msgstr "Anfragen begrenzt (HTTP 429): zu viele Anfragen, später erneut versuchen"
 
 #: providers.py
+msgid "exact match"
+msgstr "exakter Treffer"
+
+#: providers.py
 msgid "Unexpected response format"
 msgstr "Unerwartetes Antwortformat"
 
@@ -1404,10 +1412,6 @@ msgid "This track has no cover."
 msgstr "Dieser Titel hat kein Cover."
 
 #: web.py
-msgid "'{folder}' is outside {root}, the only folder this server shows."
-msgstr "„{folder}“ liegt außerhalb von {root}, dem einzigen Ordner, den dieser Server zeigt."
-
-#: web.py
 msgid "Enter a folder."
 msgstr "Geben Sie einen Ordner ein."
 
@@ -1607,6 +1611,14 @@ msgstr "Zu viele falsche Passwörter; versuchen Sie es in {seconds} s erneut."
 #: web.py
 msgid "That isn't the password."
 msgstr "Das ist nicht das Passwort."
+
+#: web.py
+msgid "There is no such page (any more): it was done or closed."
+msgstr "Diese Seite gibt es nicht (mehr): Sie wurde beendet oder geschlossen."
+
+#: web.py
+msgid "There is no such run (any more)."
+msgstr "Diesen Lauf gibt es nicht (mehr)."
 
 #: web.py
 msgid "'{file}' cannot be read: {error}"

@@ -421,11 +421,18 @@ def _out_of_range(section: str, key: str, value: Any) -> str | None:
     if (section, key) == ("settings", "uslt_language") and not re.fullmatch(r"[A-Za-z]{3}", value):
         return tr("must be a three-letter language code such as 'eng' or 'jpn'")
     choices = _CHOICES.get((section, key))
-    if choices is not None:
-        normalized = value.lower() if isinstance(value, str) else value
-        if value not in choices and normalized not in choices:
-            return tr("must be one of {values}", values=", ".join(repr(c) for c in choices))
+    if choices is not None and _as_listed(section, key, value) not in choices:
+        return tr("must be one of {values}", values=", ".join(repr(c) for c in choices))
     return None
+
+
+def _as_listed(section: str, key: str, value: Any) -> Any:
+    """A choice as _CHOICES writes it: "DE" in a config file means "de"."""
+    if isinstance(value, str):
+        for choice in _CHOICES.get((section, key), ()):
+            if isinstance(choice, str) and choice.lower() == value.lower():
+                return choice
+    return value
 
 
 def _invalid_alias_groups(groups: list) -> list[str]:
@@ -500,6 +507,8 @@ def _validate(merged: dict, user: dict, source: Path) -> list[str]:
                 warnings.append(tr("{file}: '{setting}' {problem}, using the default {default}.",
                                    problem=problem, default=repr(default_section[key]), **names))
                 merged[section][key] = copy.deepcopy(default_section[key])
+            elif (section, key) in _CHOICES:
+                merged[section][key] = _as_listed(section, key, value)
     return warnings
 
 

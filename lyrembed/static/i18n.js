@@ -5,7 +5,17 @@
 // tr('Saved to {path}.', { path }) gives a string. When a value is a piece of
 // the page (html`<b>…</b>`), it gives a list for Preact to draw, so a sentence
 // stays one text to translate, whatever stands in the middle of it.
-const catalogue = JSON.parse(document.getElementById('catalogue').textContent);
+const catalogue = read();
+
+// English when the page came without one: right after an update the program
+// still running serves the new files, and may not know about catalogues.
+function read() {
+  try {
+    return JSON.parse(document.getElementById('catalogue').textContent);
+  } catch {
+    return { language: 'en', messages: {}, plural: [] };
+  }
+}
 
 // The page's language as a browser writes it: "en", "de", "pt-BR".
 export const language = catalogue.language;

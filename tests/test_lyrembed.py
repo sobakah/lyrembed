@@ -1199,6 +1199,10 @@ def test_lrclib_instrumental_flag_is_reported(cfg, monkeypatch):
     report = providers.SearchReport()
     assert providers.query_lrclib("Merry Christmas Mr. Lawrence", "Ryuichi Sakamoto", "", 347, report) == []
     assert report.instrumental == {"LRCLIB": "exact match"}
+    i18n.use("de")
+    report = providers.SearchReport()
+    providers.query_lrclib("Merry Christmas Mr. Lawrence", "Ryuichi Sakamoto", "", 347, report)
+    assert report.instrumental_summary() == "LRCLIB (exakter Treffer)"
 
 
 def test_instrumental_version_does_not_flag_the_sung_track(cfg, monkeypatch):
@@ -1699,7 +1703,7 @@ def test_unusable_config_values_fall_back_with_a_warning(tmp_path):
     assert merged["api"]["max_workers"] == 8 and "api.max_workers" in joined
     assert merged["settings"]["search_cache_entries"] == 64 and "settings.search_cache_entries" in joined
     assert merged["settings"]["color"] == "auto" and "settings.color" in joined
-    assert merged["settings"]["romanization_layout"] == "Below"   # case does not matter
+    assert merged["settings"]["romanization_layout"] == "below"   # case does not matter
     assert "romanization_layout" not in joined
 
 
@@ -2233,9 +2237,10 @@ def test_web_romanizes_like_the_terminal(cfg):
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js not installed")
-def test_lrc_editor_functions():
-    # The editor's shifting and stamping run in the browser; Node runs their tests.
-    script = Path(__file__).with_name("lrc.test.mjs")
+@pytest.mark.parametrize("name", ["lrc", "i18n"])
+def test_page_scripts(name):
+    # What runs in the browser without drawing anything; Node runs its tests.
+    script = Path(__file__).with_name(f"{name}.test.mjs")
     result = subprocess.run(["node", "--test", str(script)], capture_output=True, text=True, timeout=60)
     assert result.returncode == 0, result.stdout + result.stderr
 
@@ -5237,6 +5242,27 @@ def test_an_unknown_language_in_the_config_file_is_reported(tmp_path):
     path.write_text('{"settings": {"language": "klingon"}}', encoding="utf-8")
     merged, [warning] = config.load_config(path)
     assert merged["settings"]["language"] == "system" and "'system', 'en', 'de'" in warning
+
+
+def test_a_choice_in_capitals_in_the_config_file_counts(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text('{"settings": {"language": "DE", "romanization_layout": "Below", "id3_v2_version": 4}}',
+                    encoding="utf-8")
+    merged, warnings = config.load_config(path)
+    settings = merged["settings"]
+    assert (settings["language"], settings["romanization_layout"], settings["id3_v2_version"]) == ("de", "below", 4)
+    assert not warnings and i18n.choose(settings["language"], ["en_GB"]) == "de"
+
+
+def test_the_network_api_answers_in_the_language_asked_for(api_server):
+    asked = [("POST", "/api/v1/runs", {"folder": "../elsewhere"}, "is outside", "liegt außerhalb von"),
+             ("GET", "/api/v1/runs/nosuchrun", None, "There is no such run", "Diesen Lauf gibt es nicht"),
+             ("GET", "/api/v1/pages/nosuchpage", None, "There is no such page", "Diese Seite gibt es nicht")]
+    for method, path, body, english, german in asked:
+        assert english in _v1(api_server, method, path, body)[1]["error"]
+        _, data = _net(api_server, method, path, body,
+                       headers={"Authorization": f"Bearer {API_KEY}", "Accept-Language": "de"})
+        assert german in json.loads(data)["error"]
 
 
 def test_server_mode_answers_each_browser_in_its_language(password_server, proxied_server, cfg, monkeypatch):

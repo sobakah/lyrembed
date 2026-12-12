@@ -136,7 +136,7 @@ lyrembed/
 tools/translations.py    Keeps translations/*.po in step with the source and checks them
 config.example.json      Generated from config.py (see Conventions)
 docs/                    SERVER.md, INTERFACES.md (both for users), DOCUMENTATION.md (how to write)
-tests/                   test_lyrembed.py; lrc.test.mjs (run by the pytest suite when node exists)
+tests/                   test_lyrembed.py; *.test.mjs (run by the pytest suite when node exists)
 ```
 
 `i18n.py`, `i18n.js`, `servermode.py` and `container.py` know nothing of lyrembed: they are, or are
@@ -266,9 +266,14 @@ hard to spot.
   texts into the catalogues and names what is missing; the test suite fails while anything is.
 - A new language is `tools/translations.py --new CODE NAME` and its translations, nothing else.
 - **What programs read stays English**: D-Bus, `romanize --stdio`, `--help`, the "lyrembed is
-  running at" line, log messages. `cli.main` chooses a language only after those.
+  running at" line, log messages, the network API's answers to a wrongly made request.
+  `cli.main` chooses a language only after those. So do server mode's set-up errors
+  (`servermode.SetupError`): they name options, as `--help` does, and `servermode.py` is copied to
+  programs without an `i18n.py`.
 - **Code never compares translated words**: reasons carry fields for that
   (`core.Unromanized.missing`, `.unneeded`).
+- **`i18n.js` falls back to English without a catalogue**: after an update the old server still
+  runs and serves the new `static/` unprocessed; throwing there left the page blank.
 - The server answers each request in its own language (a context variable). A thread started for a
   request needs `i18n.bound`.
 - German is worded like Jewelcase's; the head of `de.po` lists the words used.

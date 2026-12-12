@@ -1,6 +1,6 @@
 # Interfaces for other programs
 
-Four ways for a program to use lyrembed. They answer in English; only what `lyrembed FOLDER` prints for people is in the system's language.
+Four ways for a program to use lyrembed. They answer in English, with two exceptions: what `lyrembed FOLDER` prints for people is in the system's language, and the network API can be asked for another one.
 
 | Way | For |
 |---|---|
@@ -90,7 +90,7 @@ head -c 24 /dev/urandom | base64
 - Every request sends `Authorization: Bearer KEY`, and its body as JSON.
 - Behind a proxy that logs in, the proxy has to let `/api/v1/` through without asking for a password, and still add its own key.
 - Folders are named relative to `--root` (`"Artist/Album"`, or `""` for the root itself).
-- Messages are in English, or in the language `Accept-Language` asks for.
+- Messages are in English, or in the language `Accept-Language` asks for. Those about a wrongly made request (a missing key, a field of the wrong type) are always in English.
 
 | Call | What it does |
 |---|---|

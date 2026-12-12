@@ -13,7 +13,8 @@ All notable changes to lyrembed are documented here. The format follows
   system's language, in server mode each browser's.
 - **The setting Language** (`language`) chooses English or German instead; the page changes at once.
 - The network API's messages come in the language a request names in `Accept-Language`, else in
-  English. `romanize --stdio` and D-Bus answer in English as before.
+  English; those about a wrongly made request are always in English. `romanize --stdio` and D-Bus
+  answer in English as before.
 
 ### Changed
 
@@ -24,6 +25,8 @@ All notable changes to lyrembed are documented here. The format follows
 
 - The steps in the header no longer lie under **Import a CD** and **Bulk actions** in windows less
   than about 1150 px wide.
+- The settings page shows the choice in effect when the config file writes it with capitals, such
+  as `"Below"` for the romanization layout.
 - Notices about a provider that limits requests no longer mention a key of the former terminal
   menus.
 
