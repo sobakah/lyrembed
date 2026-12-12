@@ -1,0 +1,2877 @@
+# German translation of lyrembed, worded like Jewelcase's: "Sie", German quotation marks, a
+# no-break space before an ellipsis that follows a word. Titel (track), Liedtext (lyrics),
+# Fassung (version), Sammelaktion (bulk action), Probelauf (dry run), Zeitmarke (timestamp),
+# Aliasname (alias).
+msgid ""
+msgstr ""
+"Language: de\n"
+"X-Language-Name: Deutsch\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: batch.py
+msgid "{providers} is limiting requests; waiting {seconds} s, then trying again."
+msgstr "{providers} begrenzt gerade die Anfragen; nach {seconds} s Pause folgt ein neuer Versuch."
+
+#: batch.py
+msgid "Batch mode ({n} file)"
+msgid_plural "Batch mode ({n} files)"
+msgstr[0] "Batch-Modus ({n} Datei)"
+msgstr[1] "Batch-Modus ({n} Dateien)"
+
+#: batch.py
+msgid ", romanizing"
+msgstr ", mit Romanisierung"
+
+#: batch.py
+msgid " - dry run"
+msgstr " – Probelauf"
+
+#: batch.py
+msgid "Batch summary"
+msgstr "Zusammenfassung des Batch-Laufs"
+
+#: batch.py
+msgid "Applied"
+msgstr "Übernommen"
+
+#: batch.py
+msgid "Replaced lyrics were backed up to {folder}"
+msgstr "Ersetzte Liedtexte wurden gesichert in {folder}"
+
+#: batch.py
+msgid "Adding ISRCs from MusicBrainz ({n} file)"
+msgid_plural "Adding ISRCs from MusicBrainz ({n} files)"
+msgstr[0] "ISRCs von MusicBrainz werden ergänzt ({n} Datei)"
+msgstr[1] "ISRCs von MusicBrainz werden ergänzt ({n} Dateien)"
+
+#: batch.py static/app.js
+msgid "To check in MusicBrainz Picard"
+msgstr "In MusicBrainz Picard zu prüfen"
+
+#: batch.py
+msgid "On MusicBrainz without an ISRC (it could be added there)"
+msgstr "Auf MusicBrainz ohne ISRC (sie ließe sich dort ergänzen)"
+
+#: batch.py
+msgid "Summary"
+msgstr "Zusammenfassung"
+
+#: batch.py
+msgid "Would add"
+msgstr "Würde ergänzen"
+
+#: batch.py
+msgid "Added"
+msgstr "Ergänzt"
+
+#: batch.py static/app.js
+msgid "Skipped"
+msgstr "Übersprungen"
+
+#: batch.py static/app.js
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+#: batch.py static/app.js
+msgid "{tracks} on {albums}"
+msgstr "{tracks} auf {albums}"
+
+#: batch.py static/app.js
+msgid "{n} track"
+msgid_plural "{n} tracks"
+msgstr[0] "{n} Titel"
+msgstr[1] "{n} Titel"
+
+#: batch.py static/app.js
+msgid "{n} album"
+msgid_plural "{n} albums"
+msgstr[0] "{n} Album"
+msgstr[1] "{n} Alben"
+
+#: cli.py
+msgid "Built-in: {n} group from {file}"
+msgid_plural "Built-in: {n} groups from {file}"
+msgstr[0] "Mitgeliefert: {n} Gruppe aus {file}"
+msgstr[1] "Mitgeliefert: {n} Gruppen aus {file}"
+
+#: cli.py
+msgid "Yours: {n} group from {file}"
+msgid_plural "Yours: {n} groups from {file}"
+msgstr[0] "Ihre: {n} Gruppe aus {file}"
+msgstr[1] "Ihre: {n} Gruppen aus {file}"
+
+#: cli.py
+msgid "In effect: {n} group"
+msgid_plural "In effect: {n} groups"
+msgstr[0] "Wirksam: {n} Gruppe"
+msgstr[1] "Wirksam: {n} Gruppen"
+
+#: cli.py
+msgid "Cannot listen at {address}: {error}"
+msgstr "An {address} kann nicht gelauscht werden: {error}"
+
+#: cli.py
+msgid "Starting the new lyrembed…"
+msgstr "Das neue lyrembed wird gestartet …"
+
+#: cli.py
+msgid "Could not start the new lyrembed ({error}); start it again yourself."
+msgstr "Das neue lyrembed konnte nicht gestartet werden ({error}); starten Sie es bitte selbst."
+
+#: cli.py
+msgid "Added lyrembed to the app menu: {file}"
+msgstr "lyrembed wurde zum Anwendungsmenü hinzugefügt: {file}"
+
+#: cli.py
+msgid "It starts: {command}"
+msgstr "Gestartet wird: {command}"
+
+#: cli.py
+msgid "Run this again after installing lyrembed elsewhere (pipx, another checkout)."
+msgstr ""
+"Führen Sie dies erneut aus, wenn Sie lyrembed anderswo installiert haben (pipx, ein anderer "
+"Checkout)."
+
+#: cli.py
+msgid "Removed: {files}"
+msgstr "Entfernt: {files}"
+
+#: cli.py
+msgid "There was no app-menu entry."
+msgstr "Es gab keinen Eintrag im Anwendungsmenü."
+
+#: cli.py
+msgid "The session bus starts lyrembed for {name}: {file}"
+msgstr "Der Sitzungsbus startet lyrembed für {name}: {file}"
+
+#: cli.py
+msgid "Could not tell the bus to read it ({error}); it does at the next login."
+msgstr ""
+"Der Bus konnte nicht aufgefordert werden, die Datei zu lesen ({error}); er liest sie bei der "
+"nächsten Anmeldung."
+
+#: cli.py
+msgid "There was no D-Bus service file."
+msgstr "Es gab keine D-Bus-Dienstdatei."
+
+#: cli.py
+msgid "Could not write the D-Bus service file: {error}"
+msgstr "Die D-Bus-Dienstdatei konnte nicht geschrieben werden: {error}"
+
+#: cli.py
+msgid "Could not remove the D-Bus service file: {error}"
+msgstr "Die D-Bus-Dienstdatei konnte nicht entfernt werden: {error}"
+
+#: cli.py
+msgid "Warning: {message}"
+msgstr "Warnung: {message}"
+
+#: cli.py
+msgid ""
+"Warning: cannot tag {types} - ignored in settings.supported_extensions (supported: {supported})."
+msgstr ""
+"Warnung: {types} kann nicht getaggt werden und wird in settings.supported_extensions ignoriert "
+"(unterstützt: {supported})."
+
+#: cli.py
+msgid "Program aborted by user."
+msgstr "Vom Benutzer abgebrochen."
+
+#: config.py
+msgid "Removes '(feat. X)' / '[ft. X]' from titles and artists before searching."
+msgstr "Entfernt „(feat. X)“ und „[ft. X]“ vor der Suche aus Titeln und Künstlern."
+
+#: config.py
+msgid "Removes a trailing ' feat. X' without brackets."
+msgstr "Entfernt ein angehängtes „ feat. X“ ohne Klammern."
+
+#: config.py
+msgid "Removes bracketed Korean subtitles, e.g. 'Love Scenario (사랑을 했다)'."
+msgstr "Entfernt koreanische Untertitel in Klammern, z. B. „Love Scenario (사랑을 했다)“."
+
+#: config.py
+msgid "Removes bracketed Japanese subtitles."
+msgstr "Entfernt japanische Untertitel in Klammern."
+
+#: config.py
+msgid "Removes bracketed Chinese subtitles."
+msgstr "Entfernt chinesische Untertitel in Klammern."
+
+#: config.py
+msgid "Words ignored when comparing artist names word by word."
+msgstr "Wörter, die beim wortweisen Vergleich von Künstlernamen ignoriert werden."
+
+#: config.py
+msgid ""
+"true removes everything in (...) and [...] from title, artist and album before searching, e.g. "
+"member lists: 'Group (\"A\", \"B\")'. Also drops '(Live)'."
+msgstr ""
+"Entfernt vor der Suche alles in (…) und […] aus Titel, Künstler und Album, z. B. "
+"Mitgliederlisten: „Group (\"A\", \"B\")“. Auch „(Live)“ fällt dabei weg."
+
+#: config.py
+msgid "LRCLIB API base URL."
+msgstr "Basisadresse der API von LRCLIB."
+
+#: config.py
+msgid "NetEase search endpoint."
+msgstr "Adresse für die Suche bei NetEase."
+
+#: config.py
+msgid "NetEase lyrics endpoint."
+msgstr "Adresse für die Liedtexte von NetEase."
+
+#: config.py
+msgid "QQ Music search endpoint."
+msgstr "Adresse für die Suche bei QQ Music."
+
+#: config.py
+msgid "QQ Music lyrics endpoint."
+msgstr "Adresse für die Liedtexte von QQ Music."
+
+#: config.py
+msgid "Megalobiz public API base URL."
+msgstr "Basisadresse der öffentlichen API von Megalobiz."
+
+#: config.py
+msgid ""
+"Optional free key from megalobiz.com/developers: raises its limits from 30 requests a minute "
+"and 1,000 a day per IP."
+msgstr ""
+"Optionaler kostenloser Schlüssel von megalobiz.com/developers: hebt die Grenzen von 30 Anfragen "
+"pro Minute und 1.000 pro Tag je IP an."
+
+#: config.py
+msgid "Timeout per HTTP request."
+msgstr "Zeitlimit je HTTP-Anfrage."
+
+#: config.py
+msgid "How many NetEase search results to consider; lyrics are fetched for the best three."
+msgstr ""
+"Wie viele Suchergebnisse von NetEase berücksichtigt werden; Liedtexte werden für die besten "
+"drei geholt."
+
+#: config.py
+msgid "Parallel requests per search."
+msgstr "Gleichzeitige Anfragen je Suche."
+
+#: config.py
+msgid "Retries for failed requests."
+msgstr "Neue Versuche bei fehlgeschlagenen Anfragen."
+
+#: config.py
+msgid "Backoff factor between retries, in seconds."
+msgstr "Faktor für die wachsende Wartezeit zwischen den Versuchen, in Sekunden."
+
+#: config.py
+msgid "Allowed length difference for a confident (automatic) match."
+msgstr "Erlaubter Längenunterschied für einen sicheren (automatischen) Treffer."
+
+#: config.py
+msgid "How long to wait for the syncedlyrics scrapers."
+msgstr "Wie lange auf die Quellen von syncedlyrics gewartet wird."
+
+#: config.py
+msgid ""
+"true runs the syncedlyrics scrapers only when LRCLIB, NetEase and QQ Music find no synced "
+"lyrics that fit; false runs them with every search."
+msgstr ""
+"Eingeschaltet wird syncedlyrics nur gefragt, wenn LRCLIB, NetEase und QQ Music keinen passenden "
+"synchronisierten Liedtext finden, ausgeschaltet bei jeder Suche."
+
+#: config.py
+msgid ""
+"Sources syncedlyrics may use, in its own order. LRCLIB, NetEase and Megalobiz are left out "
+"because lyrembed asks them directly; [] lets syncedlyrics use all of its sources."
+msgstr ""
+"Quellen, die syncedlyrics nutzen darf, in seiner eigenen Reihenfolge. LRCLIB, NetEase und "
+"Megalobiz fehlen, weil lyrembed sie selbst fragt; eine leere Liste erlaubt alle."
+
+#: config.py
+msgid "Pause between tracks in batch mode, to go easy on LRCLIB."
+msgstr "Pause zwischen den Titeln im Batch-Modus, um LRCLIB zu schonen."
+
+#: config.py
+msgid "Search LRCLIB."
+msgstr "LRCLIB durchsuchen."
+
+#: config.py
+msgid "Search NetEase."
+msgstr "NetEase durchsuchen."
+
+#: config.py
+msgid "Search QQ Music (strong for Chinese, Korean and Japanese music)."
+msgstr "QQ Music durchsuchen (stark bei chinesischer, koreanischer und japanischer Musik)."
+
+#: config.py
+msgid ""
+"Search Megalobiz (community-synced lyrics, often several versions) when the first providers "
+"find no synced lyrics that fit."
+msgstr ""
+"Megalobiz durchsuchen (von Nutzern synchronisierte Liedtexte, oft in mehreren Fassungen), wenn "
+"die ersten Anbieter keinen passenden synchronisierten Liedtext finden."
+
+#: config.py
+msgid "Search via syncedlyrics (needs the optional package)."
+msgstr "Über syncedlyrics suchen (benötigt das optionale Paket)."
+
+#: config.py
+msgid ""
+"true asks MusicBrainz whether a track is instrumental, for files tagged with a MusicBrainz "
+"recording ID (Picard). One extra request per track, at most one per second."
+msgstr ""
+"Fragt MusicBrainz, ob ein Titel instrumental ist, bei Dateien mit einer MusicBrainz-Aufnahme-ID "
+"(von Picard). Eine zusätzliche Anfrage je Titel, höchstens eine pro Sekunde."
+
+#: config.py
+msgid "MusicBrainz API base URL."
+msgstr "Basisadresse der API von MusicBrainz."
+
+#: config.py
+msgid ""
+"The language of the page and of the messages in the terminal. \"system\" follows the system's "
+"(in server mode the browser's); a code such as \"en\" or \"de\" chooses one."
+msgstr ""
+"Die Sprache der Seite und der Meldungen im Terminal. „Systemsprache“ folgt dem System (im "
+"Servermodus dem Browser)."
+
+#: config.py
+msgid "File types to scan; can only narrow the five supported ones."
+msgstr ""
+"Dateitypen, die eingelesen werden; nur eine Auswahl aus den fünf unterstützten ist möglich."
+
+#: config.py
+msgid ""
+"Share of lyric lines with non-Latin letters above which lyrics count as original script (0.1 = "
+"10%)."
+msgstr ""
+"Anteil der Zeilen mit nichtlateinischen Buchstaben, ab dem ein Liedtext als Originalschrift "
+"gilt (0,1 = 10 %)."
+
+#: config.py
+msgid "Folder levels to scan below the start folder."
+msgstr "Ordnerebenen, die unter dem Startordner eingelesen werden."
+
+#: config.py
+msgid "Stop the scan above this many files; 0 = no limit."
+msgstr "Bei mehr Dateien als dieser Zahl wird das Einlesen abgebrochen; 0 = keine Grenze."
+
+#: config.py
+msgid "Searches kept in memory per session."
+msgstr "Suchen, die je Sitzung im Speicher bleiben."
+
+#: config.py
+msgid "true ranks romanized lyrics first; false leaves the script out of the ranking."
+msgstr ""
+"Eingeschaltet stehen romanisierte Liedtexte zuerst, ausgeschaltet spielt die Schrift für die "
+"Reihenfolge keine Rolle."
+
+#: config.py
+msgid ""
+"true ranks synced lyrics above plain ones, even above an exact match with plain lyrics only."
+msgstr ""
+"Synchronisierte Liedtexte stehen vor solchen ohne Zeitmarken, auch vor einem exakten Treffer "
+"ohne Zeitmarken."
+
+#: config.py
+msgid "true sorts by disc/track number, false by file name."
+msgstr "Eingeschaltet wird nach CD- und Titelnummer sortiert, ausgeschaltet nach Dateinamen."
+
+#: config.py
+msgid "Also write a .lrc file next to each track."
+msgstr "Neben jeden Titel zusätzlich eine .lrc-Datei schreiben."
+
+#: config.py
+msgid "ID3v2 version (3 or 4) for MP3s without a tag; existing tags keep theirs."
+msgstr "ID3v2-Version (3 oder 4) für MP3s ohne Tag; vorhandene Tags behalten ihre."
+
+#: config.py
+msgid "Three-letter language code stored with MP3 lyrics."
+msgstr "Dreibuchstabiger Sprachcode, der mit Liedtexten in MP3s gespeichert wird."
+
+#: config.py
+msgid ""
+"\"replace\" or \"below\" (keep the original line): preselected when romanizing on the page, and "
+"used by the bulk action and batch mode."
+msgstr ""
+"Vorausgewählt beim Romanisieren auf der Seite und verwendet von der Sammelaktion und im "
+"Batch-Modus."
+
+#: config.py
+msgid ""
+"true romanizes the lyrics batch mode (--auto) embeds: detected script, layout from "
+"romanization_layout, Latin lyrics left alone. --romanize / --no-romanize override it for one "
+"run."
+msgstr ""
+"Romanisiert die Liedtexte, die der Batch-Modus (--auto) einbettet: erkannte Schrift, Anordnung "
+"wie unter „Anordnung der Romanisierung“, lateinische Liedtexte bleiben unverändert. --romanize "
+"und --no-romanize gehen für einen Lauf vor."
+
+#: config.py
+msgid "true searches with the album artist instead of the track artist."
+msgstr "Sucht mit dem Albumkünstler statt mit dem Künstler des Titels."
+
+#: config.py
+msgid ""
+"true searches every alias of the artist right away. false (default) searches the tag's artist "
+"first and the aliases only when that finds no synced lyrics, or on \"Also search as\" in the "
+"search results."
+msgstr ""
+"Eingeschaltet wird sofort nach allen Aliasnamen des Künstlers gesucht. Ausgeschaltet zuerst "
+"nach dem Künstler aus den Tags und nach den Aliasnamen nur, wenn das keinen synchronisierten "
+"Liedtext findet oder Sie in den Suchergebnissen „Auch suchen als …“ wählen."
+
+#: config.py
+msgid "Colours in the terminal output (batch mode, messages): \"auto\", \"always\" or \"never\"."
+msgstr "Farben in der Terminalausgabe (Batch-Modus, Meldungen)."
+
+#: config.py
+msgid ""
+"Look for a newer lyrembed every time the page starts, in the background (asks GitHub through "
+"git), and offer to update it with pipx. Settings has a button to look right away. Batch mode "
+"never looks."
+msgstr ""
+"Sucht bei jedem Start der Seite im Hintergrund nach einem neueren lyrembed (fragt GitHub über "
+"git) und bietet an, es mit pipx zu aktualisieren. Oben in den Einstellungen gibt es eine "
+"Schaltfläche, um sofort nachzusehen. Der Batch-Modus sucht nie."
+
+#: config.py
+msgid "Feature regex"
+msgstr "Muster für „feat.“ in Klammern"
+
+#: config.py
+msgid "Trailing feature regex"
+msgstr "Muster für angehängtes „feat.“"
+
+#: config.py
+msgid "Korean bracket regex"
+msgstr "Muster für koreanische Klammern"
+
+#: config.py
+msgid "Japanese bracket regex"
+msgstr "Muster für japanische Klammern"
+
+#: config.py
+msgid "Chinese bracket regex"
+msgstr "Muster für chinesische Klammern"
+
+#: config.py
+msgid "Ignore words artist match"
+msgstr "Ignorierte Wörter beim Künstlervergleich"
+
+#: config.py
+msgid "Strip all brackets"
+msgstr "Alle Klammern entfernen"
+
+#: config.py
+msgid "LRCLIB URL"
+msgstr "Adresse von LRCLIB"
+
+#: config.py
+msgid "NetEase search URL"
+msgstr "Suchadresse von NetEase"
+
+#: config.py
+msgid "NetEase lyric URL"
+msgstr "Liedtextadresse von NetEase"
+
+#: config.py
+msgid "QQ Music search URL"
+msgstr "Suchadresse von QQ Music"
+
+#: config.py
+msgid "QQ Music lyric URL"
+msgstr "Liedtextadresse von QQ Music"
+
+#: config.py
+msgid "Megalobiz URL"
+msgstr "Adresse von Megalobiz"
+
+#: config.py
+msgid "Megalobiz API key"
+msgstr "API-Schlüssel für Megalobiz"
+
+#: config.py
+msgid "Timeout seconds"
+msgstr "Zeitlimit in Sekunden"
+
+#: config.py
+msgid "NetEase search limit"
+msgstr "Suchergebnisse von NetEase"
+
+#: config.py
+msgid "Max workers"
+msgstr "Gleichzeitige Anfragen"
+
+#: config.py
+msgid "Retry total"
+msgstr "Neue Versuche"
+
+#: config.py
+msgid "Retry backoff"
+msgstr "Wartezeit zwischen Versuchen"
+
+#: config.py
+msgid "Duration tolerance seconds"
+msgstr "Längentoleranz in Sekunden"
+
+#: config.py
+msgid "syncedlyrics timeout seconds"
+msgstr "Zeitlimit für syncedlyrics in Sekunden"
+
+#: config.py
+msgid "syncedlyrics as fallback"
+msgstr "syncedlyrics nur als Ersatz"
+
+#: config.py
+msgid "syncedlyrics providers"
+msgstr "Quellen von syncedlyrics"
+
+#: config.py
+msgid "Batch delay seconds"
+msgstr "Pause im Batch-Modus in Sekunden"
+
+#: config.py
+msgid "Enable LRCLIB"
+msgstr "LRCLIB verwenden"
+
+#: config.py
+msgid "Enable NetEase"
+msgstr "NetEase verwenden"
+
+#: config.py
+msgid "Enable QQ Music"
+msgstr "QQ Music verwenden"
+
+#: config.py
+msgid "Enable Megalobiz"
+msgstr "Megalobiz verwenden"
+
+#: config.py
+msgid "Enable syncedlyrics"
+msgstr "syncedlyrics verwenden"
+
+#: config.py
+msgid "Enable MusicBrainz"
+msgstr "MusicBrainz verwenden"
+
+#: config.py
+msgid "MusicBrainz URL"
+msgstr "Adresse von MusicBrainz"
+
+#: config.py web.py
+msgid "Language"
+msgstr "Sprache"
+
+#: config.py
+msgid "Supported extensions"
+msgstr "Dateitypen"
+
+#: config.py
+msgid "Non-Latin ratio threshold"
+msgstr "Schwelle für nichtlateinische Schrift"
+
+#: config.py
+msgid "Max search depth"
+msgstr "Ordnertiefe"
+
+#: config.py
+msgid "Max file count"
+msgstr "Höchstzahl an Dateien"
+
+#: config.py
+msgid "Search cache entries"
+msgstr "Gemerkte Suchen"
+
+#: config.py
+msgid "Prefer Latin"
+msgstr "Lateinische Schrift bevorzugen"
+
+#: config.py
+msgid "Prefer synced"
+msgstr "Synchronisierte bevorzugen"
+
+#: config.py
+msgid "Sort by tags"
+msgstr "Nach Tags sortieren"
+
+#: config.py
+msgid "Write sidecar .lrc"
+msgstr ".lrc-Dateien schreiben"
+
+#: config.py
+msgid "ID3v2 version"
+msgstr "ID3v2-Version"
+
+#: config.py
+msgid "USLT language"
+msgstr "Sprachcode in MP3s (USLT)"
+
+#: config.py
+msgid "Romanization layout"
+msgstr "Anordnung der Romanisierung"
+
+#: config.py
+msgid "Auto romanize"
+msgstr "Automatisch romanisieren"
+
+#: config.py
+msgid "Prefer album artist"
+msgstr "Albumkünstler bevorzugen"
+
+#: config.py
+msgid "Search all aliases"
+msgstr "Alle Aliasnamen suchen"
+
+#: config.py
+msgid "Colour"
+msgstr "Farbe"
+
+#: config.py static/app.js
+msgid "Check for updates"
+msgstr "Nach Aktualisierungen suchen"
+
+#: config.py static/app.js
+msgid "must be at least {number}"
+msgstr "muss mindestens {number} sein"
+
+#: config.py
+msgid "must be at most {number}"
+msgstr "darf höchstens {number} sein"
+
+#: config.py
+msgid "is not a valid regular expression ({error})"
+msgstr "ist kein gültiger regulärer Ausdruck ({error})"
+
+#: config.py
+msgid "must be a three-letter language code such as 'eng' or 'jpn'"
+msgstr "muss ein dreibuchstabiger Sprachcode wie „eng“ oder „jpn“ sein"
+
+#: config.py
+msgid "must be one of {values}"
+msgstr "muss einer dieser Werte sein: {values}"
+
+#: config.py
+msgid "{file}: unknown section '{section}' is ignored."
+msgstr "{file}: Der unbekannte Abschnitt „{section}“ wird ignoriert."
+
+#: config.py
+msgid "{file}: '{section}' has the wrong type, using the defaults."
+msgstr "{file}: „{section}“ hat den falschen Typ; die Vorgaben werden verwendet."
+
+#: config.py
+msgid ""
+"{file}: 'aliases' must be a list of groups such as [[\"BTS\", \"Bangtan Boys\"]]; ignoring "
+"{groups}."
+msgstr ""
+"{file}: „aliases“ muss eine Liste von Gruppen sein, z. B. [[\"BTS\", \"Bangtan Boys\"]]; "
+"ignoriert wird {groups}."
+
+#: config.py
+msgid ""
+"{file}: '{setting}' belonged to the terminal menus, which the browser page replaced; it does "
+"nothing now and can be removed."
+msgstr ""
+"{file}: „{setting}“ gehörte zu den Terminalmenüs, die die Seite im Browser ersetzt hat; es "
+"bewirkt nichts mehr und kann entfernt werden."
+
+#: config.py
+msgid "{file}: unknown key '{setting}' is ignored."
+msgstr "{file}: Der unbekannte Schlüssel „{setting}“ wird ignoriert."
+
+#: config.py
+msgid "{file}: '{setting}' should be of type {type}, using the default {default}."
+msgstr "{file}: „{setting}“ sollte vom Typ {type} sein; die Vorgabe {default} wird verwendet."
+
+#. Translators: {problem} is one of "must be at least 1", "must be one of …" and the like.
+#: config.py
+msgid "{file}: '{setting}' {problem}, using the default {default}."
+msgstr "{file}: „{setting}“ {problem}; die Vorgabe {default} wird verwendet."
+
+#: config.py
+msgid "Configuration file '{file}' is invalid: {error}"
+msgstr "Die Konfigurationsdatei „{file}“ ist ungültig: {error}"
+
+#: config.py
+msgid "Configuration file '{file}' is not a JSON object."
+msgstr "Die Konfigurationsdatei „{file}“ ist kein JSON-Objekt."
+
+#: config.py
+msgid "Config file not found: {file}"
+msgstr "Konfigurationsdatei nicht gefunden: {file}"
+
+#: config.py
+msgid "{problem} Using the defaults."
+msgstr "{problem} Die Vorgaben werden verwendet."
+
+#: config.py
+msgid "is not a setting"
+msgstr "ist keine Einstellung"
+
+#: config.py
+msgid "should be of type {type}"
+msgstr "sollte vom Typ {type} sein"
+
+#: config.py
+msgid "Alias groups must be lists of names; not {groups}."
+msgstr "Aliasgruppen müssen Listen von Namen sein, nicht {groups}."
+
+#: config.py
+msgid "'{file}' cannot be read, so it is not overwritten: {error}"
+msgstr "„{file}“ kann nicht gelesen werden und wird deshalb nicht überschrieben: {error}"
+
+#: config.py
+msgid "'{file}' is not a JSON object, so it is not overwritten."
+msgstr "„{file}“ ist kein JSON-Objekt und wird deshalb nicht überschrieben."
+
+#: config.py
+msgid "Could not write '{file}': {error}"
+msgstr "„{file}“ konnte nicht geschrieben werden: {error}"
+
+#: core.py
+msgid ""
+"'{folder}' is the home folder, a folder above it or a drive's root.\n"
+"To prevent unintended large-scale scans, please select a specific music folder."
+msgstr ""
+"„{folder}“ ist Ihr persönlicher Ordner, ein Ordner darüber oder das oberste Verzeichnis eines "
+"Laufwerks.\n"
+"Damit nicht versehentlich alles eingelesen wird, wählen Sie bitte einen bestimmten Musikordner."
+
+#: core.py
+msgid ""
+"⚠️  Found more than {limit} music files in '{folder}'.\n"
+"Please choose an artist's or album's folder, or raise the limit (the setting max_file_count, or "
+"--max-files)."
+msgstr ""
+"⚠️  Mehr als {limit} Musikdateien in „{folder}“ gefunden.\n"
+"Wählen Sie bitte den Ordner eines Künstlers oder Albums, oder heben Sie die Grenze an "
+"(Einstellung max_file_count oder --max-files)."
+
+#: core.py
+msgid "No supported music files found in '{folder}' (searched {n} folder level deep)."
+msgid_plural "No supported music files found in '{folder}' (searched {n} folder levels deep)."
+msgstr[0] ""
+"Keine unterstützten Musikdateien in „{folder}“ gefunden ({n} Ordnerebene tief gesucht)."
+msgstr[1] ""
+"Keine unterstützten Musikdateien in „{folder}“ gefunden ({n} Ordnerebenen tief gesucht)."
+
+#: core.py
+msgid "There is no folder {folder}."
+msgstr "Es gibt keinen Ordner {folder}."
+
+#: core.py
+msgid "{path} is not a folder."
+msgstr "{path} ist kein Ordner."
+
+#: core.py
+msgid ""
+"'{file}' was not updated; players that prefer sidecar files will keep showing it (the setting "
+"write_sidecar_lrc, or --sidecar, keeps it in sync)."
+msgstr ""
+"„{file}“ wurde nicht aktualisiert; Player, die .lrc-Dateien bevorzugen, zeigen sie weiterhin an "
+"(die Einstellung write_sidecar_lrc oder --sidecar hält sie auf dem gleichen Stand)."
+
+#: core.py
+msgid "Could not back up the existing lyrics to '{file}': {error}"
+msgstr "Die vorhandenen Liedtexte konnten nicht in „{file}“ gesichert werden: {error}"
+
+#: core.py static/app.js
+msgid "synced"
+msgstr "synchronisiert"
+
+#: core.py static/app.js
+msgid "plain"
+msgstr "nur Text"
+
+#: core.py
+msgid "exact"
+msgstr "exakt"
+
+#: core.py
+msgid "unverified"
+msgstr "ungeprüft"
+
+#: core.py
+msgid "duration OK"
+msgstr "Länge passt"
+
+#: core.py
+msgid "as {names}"
+msgstr "als {names}"
+
+#: core.py
+msgid "on Megalobiz"
+msgstr "bei Megalobiz"
+
+#: core.py
+msgid "via syncedlyrics ({sources})"
+msgstr "über syncedlyrics ({sources})"
+
+#: core.py
+msgid "all sources"
+msgstr "alle Quellen"
+
+#: core.py
+msgid "the title says '{marker}'"
+msgstr "Im Titel steht „{marker}“"
+
+#: core.py
+msgid "the language tag is 'zxx' (no lyrics)"
+msgstr "Der Sprach-Tag ist „zxx“ (kein Liedtext)"
+
+#: core.py
+msgid "MusicBrainz lookup failed: {error}"
+msgstr "Nachschlagen bei MusicBrainz fehlgeschlagen: {error}"
+
+#: core.py
+msgid "{names} is not installed"
+msgid_plural "{names} are not installed"
+msgstr[0] "{names} ist nicht installiert"
+msgstr[1] "{names} sind nicht installiert"
+
+#: core.py
+msgid "{names} and {last}"
+msgstr "{names} und {last}"
+
+#: core.py
+msgid "no romanizer for {scripts}"
+msgstr "keine Romanisierung für {scripts} vorhanden"
+
+#: core.py
+msgid "no script to romanize"
+msgstr "keine Schrift zum Romanisieren"
+
+#: core.py
+msgid "already Latin"
+msgstr "bereits lateinisch"
+
+#: core.py
+msgid "already romanized"
+msgstr "bereits romanisiert"
+
+#: core.py
+msgid "searching"
+msgstr "Suche läuft"
+
+#: core.py
+msgid "{reason}, skipped."
+msgstr "{reason}, übersprungen."
+
+#: core.py
+msgid "unreadable ({error})"
+msgstr "nicht lesbar ({error})"
+
+#: core.py
+msgid "incomplete tags"
+msgstr "unvollständige Tags"
+
+#: core.py
+msgid "already tagged"
+msgstr "hat schon einen Liedtext"
+
+#: core.py
+msgid "probably instrumental ({reason})"
+msgstr "wahrscheinlich instrumental ({reason})"
+
+#: core.py
+msgid "instrumental according to {providers}"
+msgstr "instrumental laut {providers}"
+
+#: core.py
+msgid "no confident match"
+msgstr "kein sicherer Treffer"
+
+#: core.py
+msgid ", romanized"
+msgstr ", romanisiert"
+
+#: core.py
+msgid " (not romanized: {reason})"
+msgstr " (nicht romanisiert: {reason})"
+
+#: core.py
+msgid "would apply {result}."
+msgstr "würde {result} übernehmen."
+
+#: core.py
+msgid "has lyrics and no backup folder was given - not overwritten."
+msgstr "hat einen Liedtext, und es wurde kein Sicherungsordner angegeben – nicht überschrieben."
+
+#: core.py
+msgid "{error} - not overwritten."
+msgstr "{error} – nicht überschrieben."
+
+#: core.py
+msgid "tagged with {result}."
+msgstr "übernommen: {result}."
+
+#: core.py
+msgid "no lyrics"
+msgstr "kein Liedtext"
+
+#: core.py
+msgid "could not read '{file}': {error}"
+msgstr "„{file}“ konnte nicht gelesen werden: {error}"
+
+#: core.py
+msgid "'{file}' is not UTF-8 text; left alone. Convert or remove it, then extract again."
+msgstr ""
+"„{file}“ ist kein UTF-8-Text und bleibt unverändert. Wandeln Sie die Datei um oder entfernen "
+"Sie sie, und schreiben Sie den Liedtext dann erneut heraus."
+
+#: core.py
+msgid "{file} is up to date"
+msgstr "{file} ist auf dem neuesten Stand"
+
+#: core.py
+msgid "wrote {file}."
+msgstr "{file} geschrieben."
+
+#: core.py
+msgid "{error} - left unchanged."
+msgstr "{error} – unverändert gelassen."
+
+#: core.py
+msgid "romanized."
+msgstr "romanisiert."
+
+#: core.py
+msgid "lyrics deleted."
+msgstr "Liedtext gelöscht."
+
+#: core.py
+msgid "no disc number, and the album has several discs"
+msgstr "keine CD-Nummer, und das Album hat mehrere CDs"
+
+#: core.py
+msgid "no track number"
+msgstr "keine Titelnummer"
+
+#: core.py
+msgid "MusicBrainz's track {track} is '{title}', which does not fit this title"
+msgstr "Titel {track} heißt bei MusicBrainz „{title}“, das passt nicht zu diesem Titel"
+
+#: core.py
+msgid "MusicBrainz's album has no track {track}"
+msgstr "Das Album hat bei MusicBrainz keinen Titel {track}"
+
+#: core.py
+msgid "{reason}; still refusing after waiting {minutes} min"
+msgstr "{reason}; auch nach {minutes} min Warten noch abgelehnt"
+
+#: core.py
+msgid "no reason given"
+msgstr "kein Grund genannt"
+
+#: core.py
+msgid "asking MusicBrainz again"
+msgstr "MusicBrainz wird erneut gefragt"
+
+#: core.py
+msgid "asking MusicBrainz"
+msgstr "MusicBrainz wird gefragt"
+
+#: core.py
+msgid "no album and album artist to search MusicBrainz for"
+msgstr "kein Album und kein Albumkünstler für eine Suche bei MusicBrainz"
+
+#: core.py
+msgid "searching MusicBrainz"
+msgstr "MusicBrainz wird durchsucht"
+
+#: core.py
+msgid "MusicBrainz search failed: {error}"
+msgstr "Suche bei MusicBrainz fehlgeschlagen: {error}"
+
+#: core.py
+msgid "{n} track of '{album}' found on MusicBrainz as {release}: {url}"
+msgid_plural "{n} tracks of '{album}' found on MusicBrainz as {release}: {url}"
+msgstr[0] "{n} Titel von „{album}“ bei MusicBrainz gefunden als {release}: {url}"
+msgstr[1] "{n} Titel von „{album}“ bei MusicBrainz gefunden als {release}: {url}"
+
+#: core.py
+msgid "no release of its release group on MusicBrainz fits its {n} track here"
+msgid_plural "no release of its release group on MusicBrainz fits all {n} of its tracks here"
+msgstr[0] ""
+"keine Veröffentlichung der Veröffentlichungsgruppe bei MusicBrainz passt zu dem {n} Titel hier"
+msgstr[1] ""
+"keine Veröffentlichung der Veröffentlichungsgruppe bei MusicBrainz passt zu allen {n} Titeln "
+"hier"
+
+#: core.py
+msgid "no MusicBrainz release of '{album}' by {artist} fits its {n} track here"
+msgid_plural "no MusicBrainz release of '{album}' by {artist} fits all {n} of its tracks here"
+msgstr[0] ""
+"keine Veröffentlichung von „{album}“ von {artist} bei MusicBrainz passt zu dem {n} Titel hier"
+msgstr[1] ""
+"keine Veröffentlichung von „{album}“ von {artist} bei MusicBrainz passt zu allen {n} Titeln hier"
+
+#: core.py
+msgid "MusicBrainz found no release of its release group"
+msgstr "MusicBrainz hat keine Veröffentlichung der Veröffentlichungsgruppe gefunden"
+
+#: core.py
+msgid "MusicBrainz found no release of '{album}' by {artist}"
+msgstr "MusicBrainz hat keine Veröffentlichung von „{album}“ von {artist} gefunden"
+
+#: core.py
+msgid "has the ISRC {isrc}"
+msgstr "hat die ISRC {isrc}"
+
+#: core.py
+msgid "no MusicBrainz album ID"
+msgstr "keine MusicBrainz-Album-ID"
+
+#: core.py
+msgid "the MusicBrainz album ID '{id}' is no valid ID"
+msgstr "die MusicBrainz-Album-ID „{id}“ ist keine gültige ID"
+
+#: core.py
+msgid "MusicBrainz has no release {id}"
+msgstr "MusicBrainz kennt keine Veröffentlichung {id}"
+
+#: core.py
+msgid "{why}, and {reason}"
+msgstr "{why}, und {reason}"
+
+#: core.py
+msgid "it did not fit the release found"
+msgstr "der Titel passte nicht zur gefundenen Veröffentlichung"
+
+#: core.py
+msgid " (album found by searching: {release})"
+msgstr " (Album durch Suche gefunden: {release})"
+
+#: core.py
+msgid "MusicBrainz has no ISRC for this recording"
+msgstr "MusicBrainz hat keine ISRC für diese Aufnahme"
+
+#: core.py
+msgid "would add the ISRC {codes}."
+msgid_plural "would add the ISRCs {codes}."
+msgstr[0] "würde die ISRC {codes} ergänzen."
+msgstr[1] "würde die ISRCs {codes} ergänzen."
+
+#: core.py
+msgid "added the ISRC {codes}."
+msgid_plural "added the ISRCs {codes}."
+msgstr[0] "ISRC {codes} ergänzt."
+msgstr[1] "ISRCs {codes} ergänzt."
+
+#: desktop.py
+msgid "Lyrics editor"
+msgstr "Liedtext-Editor"
+
+#: desktop.py
+msgid "Search, check and embed synchronized lyrics in your music files"
+msgstr "Synchronisierte Liedtexte suchen, prüfen und in Musikdateien einbetten"
+
+#: desktop.py
+msgid "lyrics;lrc;karaoke;romanization;synced;"
+msgstr "Liedtext;Liedtexte;Songtext;lyrics;lrc;Karaoke;Romanisierung;synchronisiert;"
+
+#: desktop.py
+msgid "App-menu entries are written for Linux and BSD desktops only."
+msgstr "Einträge im Anwendungsmenü werden nur für Linux- und BSD-Desktops geschrieben."
+
+#: desktop.py
+msgid "Could not write the app-menu entry: {error}"
+msgstr "Der Eintrag im Anwendungsmenü konnte nicht geschrieben werden: {error}"
+
+#: desktop.py
+msgid "Could not remove '{file}': {error}"
+msgstr "„{file}“ konnte nicht entfernt werden: {error}"
+
+#: providers.py
+msgid "Timeout"
+msgstr "Zeitüberschreitung"
+
+#: providers.py
+msgid "Connection failed"
+msgstr "Verbindung fehlgeschlagen"
+
+#: providers.py
+msgid "error"
+msgstr "Fehler"
+
+#: providers.py
+msgid "HTTP error"
+msgstr "HTTP-Fehler"
+
+#: providers.py
+msgid "HTTP 429 (too many requests, try again after {seconds} s)"
+msgstr "HTTP 429 (zu viele Anfragen, in {seconds} s erneut versuchen)"
+
+#: providers.py
+msgid "unexpected status"
+msgstr "unerwarteter Status"
+
+#: providers.py
+msgid "Rate limited (HTTP 429): too many requests, try again later"
+msgstr "Anfragen begrenzt (HTTP 429): zu viele Anfragen, später erneut versuchen"
+
+#: providers.py
+msgid "Unexpected response format"
+msgstr "Unerwartetes Antwortformat"
+
+#: providers.py
+msgid "refused the search (code {code}) - rate-limited? Try again later"
+msgstr "hat die Suche abgelehnt (Code {code}) – zu viele Anfragen? Später erneut versuchen"
+
+#: providers.py
+msgid "Unexpected response format (endpoint changed?)"
+msgstr "Unerwartetes Antwortformat (Schnittstelle geändert?)"
+
+#: providers.py
+msgid ""
+"returned only unrelated songs - it does so when rate-limiting, or when it does not know the "
+"song. Try again later"
+msgstr ""
+"hat nur unpassende Titel geliefert – das kommt bei zu vielen Anfragen vor oder wenn der Titel "
+"dort unbekannt ist. Später erneut versuchen"
+
+#: providers.py
+msgid "Invalid response"
+msgstr "Ungültige Antwort"
+
+#: providers.py
+msgid "{album} · user romanization"
+msgstr "{album} · Romanisierung von Nutzern"
+
+#: providers.py
+msgid "refused the search (code {code})"
+msgstr "hat die Suche abgelehnt (Code {code})"
+
+#: providers.py
+msgid "returned only unrelated songs - it does so when it does not know the song"
+msgstr "hat nur unpassende Titel geliefert – das kommt vor, wenn der Titel dort unbekannt ist"
+
+#: providers.py
+msgid "skipped: rate limit reached, free again in {time}"
+msgstr "übersprungen: Anfragelimit erreicht, wieder frei in {time}"
+
+#: providers.py
+msgid "API key rejected (api.megalobiz_api_key)"
+msgstr "API-Schlüssel abgelehnt (api.megalobiz_api_key)"
+
+#: providers.py
+msgid "rate limit reached, skipped for {time}"
+msgstr "Anfragelimit erreicht, für {time} übersprungen"
+
+#: providers.py
+msgid "synced by {name}"
+msgstr "synchronisiert von {name}"
+
+#: providers.py
+msgid "Timeout after {seconds} s"
+msgstr "Keine Antwort nach {seconds} s"
+
+#: providers.py
+msgid "source unknown"
+msgstr "Quelle unbekannt"
+
+#: providers.py
+msgid "MusicBrainz refused (503): {reason}"
+msgstr "MusicBrainz hat abgelehnt (503): {reason}"
+
+#: providers.py
+msgid "MusicBrainz refused (503)"
+msgstr "MusicBrainz hat abgelehnt (503)"
+
+#: providers.py
+msgid "'{id}' is no MusicBrainz ID"
+msgstr "„{id}“ ist keine MusicBrainz-ID"
+
+#: providers.py
+msgid "Unexpected MusicBrainz response"
+msgstr "Unerwartete Antwort von MusicBrainz"
+
+#: providers.py
+msgid "an album and an artist are needed to search"
+msgstr "für die Suche werden ein Album und ein Künstler benötigt"
+
+#: providers.py
+msgid "instrumental recording"
+msgstr "instrumentale Aufnahme"
+
+#: providers.py
+msgid "work without lyrics"
+msgstr "Werk ohne Text"
+
+#: selfupdate.py
+msgid "git isn't installed"
+msgstr "git ist nicht installiert"
+
+#: selfupdate.py
+msgid "GitHub didn't answer"
+msgstr "GitHub hat nicht geantwortet"
+
+#: selfupdate.py
+msgid "git didn't start: {error}"
+msgstr "git konnte nicht gestartet werden: {error}"
+
+#: selfupdate.py
+msgid "git ended with code {code}"
+msgstr "git endete mit Code {code}"
+
+#: selfupdate.py
+msgid "no releases found"
+msgstr "keine Veröffentlichungen gefunden"
+
+#: selfupdate.py
+msgid "stopped after {seconds} seconds"
+msgstr "nach {seconds} Sekunden abgebrochen"
+
+#: selfupdate.py
+msgid "(could not keep this in {file}: {error})"
+msgstr "(konnte nicht in {file} aufbewahrt werden: {error})"
+
+#: tagging.py
+msgid "Unsupported file type: {type}"
+msgstr "Nicht unterstützter Dateityp: {type}"
+
+#: tagging.py
+msgid "Could not read the cover of '{file}': {error}"
+msgstr "Das Cover von „{file}“ konnte nicht gelesen werden: {error}"
+
+#: tagging.py
+msgid "Could not write lyrics to '{file}': {error}"
+msgstr "Der Liedtext konnte nicht in „{file}“ geschrieben werden: {error}"
+
+#: tagging.py
+msgid "no ISRC to write"
+msgstr "keine ISRC zum Schreiben"
+
+#: tagging.py
+msgid "Could not read '{file}': {error}"
+msgstr "„{file}“ konnte nicht gelesen werden: {error}"
+
+#: tagging.py
+msgid "'{file}' already has the ISRC {isrc}; left alone."
+msgstr "„{file}“ hat schon die ISRC {isrc} und bleibt unverändert."
+
+#: tagging.py
+msgid "Could not write the ISRC to '{file}': {error}"
+msgstr "Die ISRC konnte nicht in „{file}“ geschrieben werden: {error}"
+
+#: tagging.py
+msgid "Could not remove lyrics from '{file}': {error}"
+msgstr "Der Liedtext konnte nicht aus „{file}“ entfernt werden: {error}"
+
+#: tagging.py
+msgid "Lyrics embedded, but the sidecar '{file}' could not be written: {error}"
+msgstr ""
+"Der Liedtext ist eingebettet, aber die .lrc-Datei „{file}“ konnte nicht geschrieben werden: "
+"{error}"
+
+#: tagging.py
+msgid "Could not remove the sidecar '{file}': {error}"
+msgstr "Die .lrc-Datei „{file}“ konnte nicht entfernt werden: {error}"
+
+#: text.py
+msgid "Thai"
+msgstr "Thailändisch"
+
+#: text.py
+msgid "Lao"
+msgstr "Laotisch"
+
+#: text.py
+msgid "Burmese"
+msgstr "Birmanisch"
+
+#: text.py
+msgid "Khmer"
+msgstr "Khmer"
+
+#: text.py
+msgid "Mixed scripts (detect per segment)"
+msgstr "Gemischte Schriften (je Abschnitt erkannt)"
+
+#: text.py
+msgid "Korean (Hangul → Romaja)"
+msgstr "Koreanisch (Hangul → Romaja)"
+
+#: text.py
+msgid "Japanese (Kanji/Kana → Rōmaji)"
+msgstr "Japanisch (Kanji/Kana → Rōmaji)"
+
+#: text.py
+msgid "Mandarin (Hanzi → Pīnyīn)"
+msgstr "Mandarin (Hanzi → Pīnyīn)"
+
+#: text.py
+msgid "Cantonese (Hanzi → Jyutping)"
+msgstr "Kantonesisch (Hanzi → Jyutping)"
+
+#: text.py
+msgid "Universal (anyascii)"
+msgstr "Universell (anyascii)"
+
+#: web.py
+msgid "artist"
+msgstr "Künstler"
+
+#: web.py
+msgid "title"
+msgstr "Titel"
+
+#: web.py static/app.js
+msgid "Fetch lyrics automatically"
+msgstr "Liedtexte automatisch holen"
+
+#: web.py static/app.js
+msgid "Romanize embedded lyrics"
+msgstr "Eingebettete Liedtexte romanisieren"
+
+#: web.py static/app.js
+msgid "Extract embedded lyrics to .lrc files"
+msgstr "Eingebettete Liedtexte in .lrc-Dateien schreiben"
+
+#: web.py static/app.js
+msgid "Delete embedded lyrics"
+msgstr "Eingebettete Liedtexte löschen"
+
+#: web.py static/app.js
+msgid "Add missing ISRCs from MusicBrainz"
+msgstr "Fehlende ISRCs von MusicBrainz ergänzen"
+
+#: web.py
+msgid "{providers} is limiting requests; waiting {seconds} s"
+msgstr "{providers} begrenzt gerade die Anfragen; {seconds} s Pause"
+
+#: web.py
+msgid "The run stopped on an error: {error}"
+msgstr "Der Lauf wurde durch einen Fehler beendet: {error}"
+
+#: web.py
+msgid "Lyrics sources"
+msgstr "Quellen für Liedtexte"
+
+#: web.py
+msgid "Lyrics and files"
+msgstr "Liedtexte und Dateien"
+
+#: web.py
+msgid "Searching"
+msgstr "Suche"
+
+#: web.py
+msgid "Cleaning titles and artists"
+msgstr "Titel und Künstler bereinigen"
+
+#: web.py
+msgid "Terminal output"
+msgstr "Terminalausgabe"
+
+#: web.py
+msgid "Updates"
+msgstr "Aktualisierungen"
+
+#: web.py static/app.js
+msgid "Replace the original"
+msgstr "Original ersetzen"
+
+#: web.py static/app.js
+msgid "Keep the original, romanized line below"
+msgstr "Original behalten, romanisierte Zeile darunter"
+
+#: web.py
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: web.py
+msgid "Always"
+msgstr "Immer"
+
+#: web.py
+msgid "Never"
+msgstr "Nie"
+
+#: web.py
+msgid "System language"
+msgstr "Systemsprache"
+
+#: web.py
+msgid "There is no such track in this folder (anymore)."
+msgstr "Diesen Titel gibt es in diesem Ordner nicht (mehr)."
+
+#: web.py
+msgid "This track has no cover."
+msgstr "Dieser Titel hat kein Cover."
+
+#: web.py
+msgid "'{folder}' is outside {root}, the only folder this server shows."
+msgstr "„{folder}“ liegt außerhalb von {root}, dem einzigen Ordner, den dieser Server zeigt."
+
+#: web.py
+msgid "Enter a folder."
+msgstr "Geben Sie einen Ordner ein."
+
+#: web.py
+msgid "A bulk run is still going; stop it or wait for it to finish before opening another folder."
+msgstr ""
+"Ein Sammellauf ist noch im Gange; halten Sie ihn an oder warten Sie sein Ende ab, bevor Sie "
+"einen anderen Ordner öffnen."
+
+#: web.py
+msgid "Cannot open '{folder}': {error}"
+msgstr "„{folder}“ kann nicht geöffnet werden: {error}"
+
+#: web.py
+msgid ""
+"Apple Lossless (ALAC) doesn't play in browsers, and ffmpeg, which lyrembed needs to make a copy "
+"for listening, isn't installed."
+msgstr ""
+"Browser geben Apple Lossless (ALAC) nicht wieder, und ffmpeg, mit dem lyrembed eine Kopie zum "
+"Anhören erstellt, ist nicht installiert."
+
+#: web.py
+msgid ""
+"Apple Lossless (ALAC) doesn't play in browsers: you hear a temporary FLAC copy. The file itself "
+"isn't changed."
+msgstr ""
+"Browser geben Apple Lossless (ALAC) nicht wieder: Sie hören eine vorübergehende FLAC-Kopie. Die "
+"Datei selbst wird nicht verändert."
+
+#: web.py
+msgid "'{file}' is no longer there; it was moved or deleted."
+msgstr "„{file}“ ist nicht mehr da; die Datei wurde verschoben oder gelöscht."
+
+#: web.py
+msgid "Could not convert '{file}' for listening: {error}"
+msgstr "„{file}“ konnte nicht zum Anhören umgewandelt werden: {error}"
+
+#: web.py
+msgid "Unknown romanization: {key}"
+msgstr "Unbekannte Romanisierung: {key}"
+
+#: web.py
+msgid "Romanizing these lyrics needs {packages}, which is not installed."
+msgid_plural "Romanizing these lyrics needs {packages}, which are not installed."
+msgstr[0] ""
+"Um diesen Liedtext zu romanisieren, wird {packages} benötigt; das Paket ist nicht installiert."
+msgstr[1] ""
+"Um diesen Liedtext zu romanisieren, werden {packages} benötigt; die Pakete sind nicht "
+"installiert."
+
+#: web.py
+msgid "This track has no title or artist to search for; enter them above."
+msgstr ""
+"Dieser Titel hat keinen Titel- oder Künstler-Tag, nach dem gesucht werden kann; geben Sie "
+"beides oben ein."
+
+#: web.py
+msgid "Enter a title to search for."
+msgstr "Geben Sie einen Titel ein, nach dem gesucht werden soll."
+
+#: web.py
+msgid "The lyrics are empty - nothing to save."
+msgstr "Der Liedtext ist leer – es gibt nichts zu speichern."
+
+#: web.py
+msgid "This track has no embedded lyrics to extract."
+msgstr "Dieser Titel hat keinen eingebetteten Liedtext."
+
+#: web.py
+msgid "{file} is already up to date."
+msgstr "{file} ist schon auf dem neuesten Stand."
+
+#: web.py
+msgid "Wrote {file}; the previous one was backed up."
+msgstr "{file} geschrieben; die vorherige Datei wurde gesichert."
+
+#: web.py
+msgid "Wrote {file}."
+msgstr "{file} geschrieben."
+
+#: web.py
+msgid "cdport is not installed."
+msgstr "cdport ist nicht installiert."
+
+#: web.py
+msgid "This page's address is not known."
+msgstr "Die Adresse dieser Seite ist nicht bekannt."
+
+#: web.py
+msgid "no output"
+msgstr "keine Ausgabe"
+
+#: web.py
+msgid "cdport did not open its page: {output}"
+msgstr "cdport hat seine Seite nicht geöffnet: {output}"
+
+#: web.py
+msgid "Unknown bulk action: {action}"
+msgstr "Unbekannte Sammelaktion: {action}"
+
+#: web.py
+msgid "A bulk run is still going; stop it or wait for it to finish."
+msgstr "Ein Sammellauf ist noch im Gange; halten Sie ihn an oder warten Sie sein Ende ab."
+
+#: web.py
+msgid "Tracks must be given by number."
+msgstr "Titel müssen als Nummer angegeben werden."
+
+#: web.py
+msgid "Choose at least one track."
+msgstr "Wählen Sie mindestens einen Titel."
+
+#: web.py
+msgid "MusicBrainz Picard isn't installed (neither the picard program nor its Flatpak)."
+msgstr "MusicBrainz Picard ist nicht installiert (weder das Programm picard noch das Flatpak)."
+
+#: web.py
+msgid "MusicBrainz Picard could not be started: {error}"
+msgstr "MusicBrainz Picard konnte nicht gestartet werden: {error}"
+
+#: web.py
+msgid "No new lyrembed is installed yet."
+msgstr "Es ist noch kein neues lyrembed installiert."
+
+#: web.py
+msgid "A bulk run is still going; restart lyrembed when it is done."
+msgstr "Ein Sammellauf ist noch im Gange; starten Sie lyrembed neu, wenn er fertig ist."
+
+#: web.py
+msgid "More"
+msgstr "Weitere"
+
+#: web.py
+msgid "Each change needs a section, a key and a value."
+msgstr "Jede Änderung braucht einen Abschnitt, einen Schlüssel und einen Wert."
+
+#: web.py
+msgid "'{setting}' is not changed here."
+msgstr "„{setting}“ wird nicht hier geändert."
+
+#: web.py
+msgid "'{name}' needs at least one other name to be an alias group."
+msgstr "„{name}“ braucht mindestens einen weiteren Namen, um eine Aliasgruppe zu sein."
+
+#: web.py
+msgid "There is no update lyrembed can install."
+msgstr "Es gibt keine Aktualisierung, die lyrembed installieren kann."
+
+#: web.py
+msgid "pipx ended with code {code}"
+msgstr "pipx endete mit Code {code}"
+
+#: web.py
+msgid "A bulk run on another page is working on {folder}; wait for it to finish."
+msgstr "Ein Sammellauf auf einer anderen Seite arbeitet an {folder}; warten Sie sein Ende ab."
+
+#: web.py
+msgid "Run {run} ({program}) is working on {folder}; wait for it to finish."
+msgstr "Lauf {run} ({program}) arbeitet an {folder}; warten Sie sein Ende ab."
+
+#: web.py
+msgid "Open lyrembed through the address it printed in the terminal."
+msgstr "Öffnen Sie lyrembed über die Adresse, die es im Terminal ausgegeben hat."
+
+#: web.py
+msgid "Log in first."
+msgstr "Melden Sie sich zuerst an."
+
+#: web.py
+msgid ""
+"lyrembed doesn't answer to this address: open it at one it printed at the start (the names "
+"given with --allow-host, or localhost)."
+msgstr ""
+"lyrembed antwortet nicht unter dieser Adresse: Öffnen Sie es unter einer, die es beim Start "
+"ausgegeben hat (die Namen aus --allow-host oder localhost)."
+
+#: web.py
+msgid "Open lyrembed through the home network's login."
+msgstr "Öffnen Sie lyrembed über die Anmeldung des Heimnetzes."
+
+#: web.py
+msgid "This page has ended; open lyrembed again."
+msgstr "Diese Seite ist beendet; öffnen Sie lyrembed erneut."
+
+#: web.py
+msgid "Not available when lyrembed runs as a server."
+msgstr "Nicht verfügbar, wenn lyrembed als Server läuft."
+
+#: web.py
+msgid "Internal error: {error}"
+msgstr "Interner Fehler: {error}"
+
+#: web.py
+msgid "Too many wrong passwords; try again in {seconds} s."
+msgstr "Zu viele falsche Passwörter; versuchen Sie es in {seconds} s erneut."
+
+#: web.py
+msgid "That isn't the password."
+msgstr "Das ist nicht das Passwort."
+
+#: web.py
+msgid "'{file}' cannot be read: {error}"
+msgstr "„{file}“ kann nicht gelesen werden: {error}"
+
+#: web.py
+msgid "Server mode, behind the reverse proxy's login (its key on every request)."
+msgstr "Servermodus hinter der Anmeldung des Reverse-Proxys (dessen Schlüssel bei jeder Anfrage)."
+
+#: web.py
+msgid "Server mode, behind lyrembed's own password."
+msgstr "Servermodus hinter dem eigenen Passwort von lyrembed."
+
+#: web.py
+msgid "Open it at: {addresses}"
+msgstr "Zu öffnen unter: {addresses}"
+
+#: web.py
+msgid "It shows {folder} and nothing outside it. Stop with Ctrl+C."
+msgstr "Gezeigt wird {folder} und nichts außerhalb davon. Beenden mit Strg+C."
+
+#: web.py
+msgid "The network API (/api/v1/) takes the program keys in {file}."
+msgstr "Die Netzwerk-API (/api/v1/) nimmt die Programmschlüssel aus {file} an."
+
+#: web.py
+msgid "Finishing the current track of the bulk runs…"
+msgstr "Der aktuelle Titel der Sammelläufe wird noch fertiggestellt …"
+
+#: web.py
+msgid "The page's port {port} is no longer free ({error}); it has a new address."
+msgstr "Der Port {port} der Seite ist nicht mehr frei ({error}); sie hat eine neue Adresse."
+
+#: web.py
+msgid "Its Done button ends lyrembed and goes back to {name}."
+msgstr "Die Schaltfläche „Fertig“ beendet lyrembed und führt zurück zu {name}."
+
+#: web.py
+msgid "Its Done button ends lyrembed and goes back to the previous page."
+msgstr "Die Schaltfläche „Fertig“ beendet lyrembed und führt zurück zur vorherigen Seite."
+
+#: web.py
+msgid "The page that was open reloads by itself."
+msgstr "Die offene Seite lädt sich selbst neu."
+
+#: web.py
+msgid "Open that address in your browser."
+msgstr "Öffnen Sie diese Adresse in Ihrem Browser."
+
+#: web.py
+msgid "Quit on the page, or press Ctrl+C here."
+msgstr "Beenden Sie lyrembed auf der Seite oder drücken Sie hier Strg+C."
+
+#: web.py
+msgid "The page was closed - stopping."
+msgstr "Die Seite wurde geschlossen – lyrembed wird beendet."
+
+#: web.py
+msgid "Nobody opened the page in {seconds} s - stopping."
+msgstr "Niemand hat die Seite innerhalb von {seconds} s geöffnet – lyrembed wird beendet."
+
+#: web.py
+msgid "Finishing the current track of the bulk run…"
+msgstr "Der aktuelle Titel des Sammellaufs wird noch fertiggestellt …"
+
+#: static/app.js
+msgid "lyrembed is not responding. Is it still running?"
+msgstr "lyrembed antwortet nicht. Läuft es noch?"
+
+#: static/app.js
+msgid "No lyrics"
+msgstr "Kein Liedtext"
+
+#: static/app.js
+msgid "NONE"
+msgstr "KEINER"
+
+#: static/app.js
+msgid "Synced"
+msgstr "Synchronisiert"
+
+#: static/app.js
+msgid "SYNC"
+msgstr "SYNC"
+
+#: static/app.js
+msgid "Plain"
+msgstr "Nur Text"
+
+#: static/app.js
+msgid "PLAIN"
+msgstr "TEXT"
+
+#: static/app.js
+msgid "Tags incomplete"
+msgstr "Tags unvollständig"
+
+#: static/app.js
+msgid "TAGS"
+msgstr "TAGS"
+
+#: static/app.js
+msgid "Unreadable"
+msgstr "Nicht lesbar"
+
+#: static/app.js
+msgid "ERROR"
+msgstr "FEHLER"
+
+#: static/app.js
+msgid "LATIN"
+msgstr "LATEIN"
+
+#: static/app.js
+msgid "ORIG"
+msgstr "ORIGINAL"
+
+#: static/app.js
+msgid "MIXED"
+msgstr "GEMISCHT"
+
+#: static/app.js
+msgid "Folder"
+msgstr "Ordner"
+
+#: static/app.js
+msgid "Tracks"
+msgstr "Titel"
+
+#: static/app.js
+msgid "Lyrics"
+msgstr "Liedtext"
+
+#: static/app.js
+msgid "Edit"
+msgstr "Bearbeiten"
+
+#: static/app.js
+msgid "length OK"
+msgstr "Länge passt"
+
+#: static/app.js
+msgid "length unknown"
+msgstr "Länge unbekannt"
+
+#: static/app.js
+msgid "Several Asian scripts: romanize with “Mixed scripts”"
+msgstr "Mehrere asiatische Schriften: mit „Gemischte Schriften“ romanisieren"
+
+#: static/app.js
+msgid "Imported {album}: here it is."
+msgstr "{album} wurde importiert: Hier ist es."
+
+#: static/app.js
+msgid "Discard your unsaved changes?"
+msgstr "Ihre nicht gespeicherten Änderungen verwerfen?"
+
+#: static/app.js
+msgid "That was the last track."
+msgstr "Das war der letzte Titel."
+
+#: static/app.js
+msgid "The browser could not play this file."
+msgstr "Der Browser konnte diese Datei nicht wiedergeben."
+
+#: static/app.js
+msgid "Opened {folder}: {n} track."
+msgid_plural "Opened {folder}: {n} tracks."
+msgstr[0] "{folder} geöffnet: {n} Titel."
+msgstr[1] "{folder} geöffnet: {n} Titel."
+
+#: static/app.js
+msgid "lyrembed {version} is the newest version."
+msgstr "lyrembed {version} ist die neueste Version."
+
+#: static/app.js
+msgid "Couldn't look for a newer lyrembed: {error}"
+msgstr "Nach einem neueren lyrembed konnte nicht gesucht werden: {error}"
+
+#: static/app.js
+msgid "A bulk run is still going. Stop it after the current track?"
+msgstr "Ein Sammellauf ist noch im Gange. Nach dem aktuellen Titel anhalten?"
+
+#: static/app.js
+msgid "Lyrics saved."
+msgstr "Liedtext gespeichert."
+
+#: static/app.js
+msgid "Back to the track list"
+msgstr "Zurück zur Titelliste"
+
+#: static/app.js
+msgid "Workflow"
+msgstr "Ablauf"
+
+#: static/app.js
+msgid "Import a CD"
+msgstr "CD importieren"
+
+#: static/app.js
+msgid "Starting cdport…"
+msgstr "cdport wird gestartet …"
+
+#: static/app.js
+msgid "Back to the import"
+msgstr "Zurück zum Import"
+
+#: static/app.js
+msgid "Bulk actions"
+msgstr "Sammelaktionen"
+
+#: static/app.js
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: static/app.js
+msgid "Log out of lyrembed"
+msgstr "Von lyrembed abmelden"
+
+#: static/app.js
+msgid "Log Out"
+msgstr "Abmelden"
+
+#: static/app.js
+msgid "Quit lyrembed"
+msgstr "lyrembed beenden"
+
+#: static/app.js
+msgid "Quit"
+msgstr "Beenden"
+
+#: static/app.js
+msgid "{name} opened this album here. When you're done, {button} takes you back."
+msgstr "{name} hat dieses Album hier geöffnet. Wenn Sie fertig sind, bringt Sie {button} zurück."
+
+#: static/app.js
+msgid "Another page opened this album here. When you're done, {button} takes you back."
+msgstr ""
+"Eine andere Seite hat dieses Album hier geöffnet. Wenn Sie fertig sind, bringt Sie {button} "
+"zurück."
+
+#: static/app.js
+msgid "Dismiss"
+msgstr "Schließen"
+
+#: static/app.js
+msgid "lyrembed has stopped"
+msgstr "lyrembed wurde beendet"
+
+#: static/app.js
+msgid "You can close this tab. Start lyrembed again to continue."
+msgstr "Sie können diesen Tab schließen. Starten Sie lyrembed erneut, um weiterzumachen."
+
+#: static/app.js
+msgid "Done – back to {name}"
+msgstr "Fertig – zurück zu {name}"
+
+#: static/app.js
+msgid "Done – back to the previous page"
+msgstr "Fertig – zurück zur vorherigen Seite"
+
+#: static/app.js
+msgid "Starting lyrembed {version}… this page reloads once it answers."
+msgstr "lyrembed {version} wird gestartet … diese Seite lädt neu, sobald es antwortet."
+
+#: static/app.js
+msgid ""
+"The new lyrembed did not answer on this address. Start lyrembed again (in a terminal or from "
+"the app menu); it opens a new page."
+msgstr ""
+"Das neue lyrembed hat unter dieser Adresse nicht geantwortet. Starten Sie lyrembed erneut (im "
+"Terminal oder über das Anwendungsmenü); es öffnet eine neue Seite."
+
+#: static/app.js
+msgid "What's new"
+msgstr "Neuerungen"
+
+#: static/app.js
+msgid ""
+"Updating to lyrembed {version}: pipx downloads and installs it, which takes a minute or two. "
+"You can go on working meanwhile."
+msgstr ""
+"lyrembed wird auf {version} aktualisiert: pipx lädt es herunter und installiert es, das dauert "
+"ein bis zwei Minuten. Sie können währenddessen weiterarbeiten."
+
+#: static/app.js
+msgid "lyrembed {version} is installed."
+msgstr "lyrembed {version} ist installiert."
+
+#: static/app.js
+msgid "Until it restarts, this page runs {version}."
+msgstr "Bis zum Neustart läuft diese Seite mit {version}."
+
+#: static/app.js
+msgid "Restart lyrembed"
+msgstr "lyrembed neu starten"
+
+#: static/app.js
+msgid "After the bulk run."
+msgstr "Nach dem Sammellauf."
+
+#: static/app.js
+msgid "The update to lyrembed {version} didn't work (pipx ended with code {code})."
+msgstr ""
+"Die Aktualisierung auf lyrembed {version} ist fehlgeschlagen (pipx endete mit Code {code})."
+
+#: static/app.js
+msgid "Everything pipx said is in {file}. To try it in a terminal: {command}"
+msgstr "Die ganze Ausgabe von pipx steht in {file}. Um es im Terminal zu versuchen: {command}"
+
+#: static/app.js
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+#: static/app.js
+msgid "Not now"
+msgstr "Nicht jetzt"
+
+#: static/app.js
+msgid "lyrembed {version} is available."
+msgstr "lyrembed {version} ist verfügbar."
+
+#: static/app.js
+msgid "This is {version}."
+msgstr "Dies ist {version}."
+
+#: static/app.js
+msgid "Update runs {command}, then lyrembed starts again."
+msgstr "„Aktualisieren“ führt {command} aus, danach startet lyrembed neu."
+
+#: static/app.js
+msgid "Update it with {command} in a terminal, then start lyrembed again."
+msgstr "Aktualisieren Sie es im Terminal mit {command} und starten Sie lyrembed dann neu."
+
+#: static/app.js
+msgid "Update"
+msgstr "Aktualisieren"
+
+#: static/app.js
+msgid "Open a music folder"
+msgstr "Musikordner öffnen"
+
+#: static/app.js
+msgid "Show"
+msgstr "Anzeigen"
+
+#: static/app.js
+msgid "Open this folder"
+msgstr "Diesen Ordner öffnen"
+
+#: static/app.js
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: static/app.js
+msgid "Up"
+msgstr "Nach oben"
+
+#: static/app.js
+msgid "Home"
+msgstr "Persönlicher Ordner"
+
+#: static/app.js
+msgid "{n} music file directly in this folder"
+msgid_plural "{n} music files directly in this folder"
+msgstr[0] "{n} Musikdatei direkt in diesem Ordner"
+msgstr[1] "{n} Musikdateien direkt in diesem Ordner"
+
+#: static/app.js
+msgid "No music files directly in this folder"
+msgstr "Keine Musikdateien direkt in diesem Ordner"
+
+#: static/app.js
+msgid "No subfolders."
+msgstr "Keine Unterordner."
+
+#: static/app.js
+msgid "Only the first 500 folders are listed."
+msgstr "Nur die ersten 500 Ordner werden aufgelistet."
+
+#: static/app.js
+msgid ""
+"Click a folder to look inside, double-click to open it. Subfolders such as CD 1 and CD 2 are "
+"included when you open their album."
+msgstr ""
+"Klicken Sie auf einen Ordner, um hineinzusehen, und doppelt, um ihn zu öffnen. Unterordner wie "
+"CD 1 und CD 2 gehören dazu, wenn Sie den Ordner ihres Albums öffnen."
+
+#: static/app.js
+msgid "{n} synced"
+msgstr "{n} synchronisiert"
+
+#: static/app.js
+msgid "{n} plain"
+msgstr "{n} nur Text"
+
+#: static/app.js
+msgid "{n} without lyrics"
+msgstr "{n} ohne Liedtext"
+
+#: static/app.js
+msgid "{n} with incomplete tags"
+msgstr "{n} mit unvollständigen Tags"
+
+#: static/app.js
+msgid "{n} unreadable"
+msgstr "{n} nicht lesbar"
+
+#: static/app.js
+msgid "Change folder…"
+msgstr "Ordner wechseln …"
+
+#: static/app.js
+msgid "First track without lyrics"
+msgstr "Erster Titel ohne Liedtext"
+
+#: static/app.js
+msgid "Every track has lyrics"
+msgstr "Jeder Titel hat einen Liedtext"
+
+#: static/app.js
+msgid "Listen"
+msgstr "Anhören"
+
+#: static/app.js
+msgid "Title"
+msgstr "Titel"
+
+#: static/app.js
+msgid "Length"
+msgstr "Länge"
+
+#: static/app.js
+msgid "Format"
+msgstr "Format"
+
+#: static/app.js
+msgid "Open"
+msgstr "Öffnen"
+
+#: static/app.js
+msgid "Pause {title}"
+msgstr "{title} anhalten"
+
+#: static/app.js
+msgid "Listen to {title}"
+msgstr "{title} anhören"
+
+#: static/app.js
+msgid "INSTRUMENTAL?"
+msgstr "INSTRUMENTAL?"
+
+#: static/app.js
+msgid "Open {title}"
+msgstr "{title} öffnen"
+
+#: static/app.js
+msgid "Preview"
+msgstr "Vorschau"
+
+#: static/app.js
+msgid "Pause"
+msgstr "Pause"
+
+#: static/app.js
+msgid "Play"
+msgstr "Wiedergabe"
+
+#: static/app.js
+msgid "Position"
+msgstr "Position"
+
+#: static/app.js
+msgid "Close the preview"
+msgstr "Vorschau schließen"
+
+#: static/app.js
+msgid "Delete the lyrics from “{track}”?"
+msgstr "Den Liedtext von „{track}“ löschen?"
+
+#: static/app.js
+msgid "Also delete '{file}'? Most players would keep showing those lyrics."
+msgstr "Auch „{file}“ löschen? Die meisten Player würden diesen Liedtext weiterhin anzeigen."
+
+#: static/app.js
+msgid "Lyrics deleted."
+msgstr "Liedtext gelöscht."
+
+#: static/app.js
+msgid "Track {number} of {total}"
+msgstr "Titel {number} von {total}"
+
+#: static/app.js
+msgid "Previous"
+msgstr "Zurück"
+
+#: static/app.js
+msgid "Next"
+msgstr "Weiter"
+
+#: static/app.js
+msgid "Reading the track…"
+msgstr "Titel wird gelesen …"
+
+#: static/app.js
+msgid "The file could not be read: {error}"
+msgstr "Die Datei konnte nicht gelesen werden: {error}"
+
+#: static/app.js
+msgid ""
+"The title or artist tag is missing, and lyrembed searches with both. Enter them below to search "
+"anyway."
+msgstr ""
+"Der Tag für Titel oder Künstler fehlt, und lyrembed sucht mit beiden. Geben Sie sie unten ein, "
+"um trotzdem zu suchen."
+
+#: static/app.js
+msgid "♪ Probably instrumental: {reason}."
+msgstr "♪ Wahrscheinlich instrumental: {reason}."
+
+#: static/app.js
+msgid "Embedded lyrics"
+msgstr "Eingebetteter Liedtext"
+
+#: static/app.js
+msgid "Check and edit"
+msgstr "Prüfen und bearbeiten"
+
+#: static/app.js
+msgid "Search for other versions"
+msgstr "Andere Fassungen suchen"
+
+#: static/app.js
+msgid "Extract to .lrc"
+msgstr "Als .lrc-Datei schreiben"
+
+#: static/app.js
+msgid "Delete lyrics…"
+msgstr "Liedtext löschen …"
+
+#: static/app.js
+msgid "Search cancelled. Search again to start it over."
+msgstr "Suche abgebrochen. Suchen Sie erneut, um sie neu zu beginnen."
+
+#: static/app.js
+msgid ""
+"Not saved: {reason}, so the lyrics can't be romanized. Untick “Romanize when saving” to save "
+"them as they are."
+msgstr ""
+"Nicht gespeichert: {reason}, deshalb kann der Liedtext nicht romanisiert werden. Schalten Sie "
+"„Beim Speichern romanisieren“ aus, um ihn unverändert zu speichern."
+
+#: static/app.js
+msgid ", romanized ({language})"
+msgstr ", romanisiert ({language})"
+
+#: static/app.js
+msgid "Saved lyrics from {source}."
+msgstr "Liedtext gespeichert von {source}."
+
+#: static/app.js
+msgid "Search results"
+msgstr "Suchergebnisse"
+
+#: static/app.js
+msgid "from this session's cache"
+msgstr "aus dieser Sitzung gemerkt"
+
+#: static/app.js
+msgid "Searching LRCLIB, NetEase and QQ Music…"
+msgstr "LRCLIB, NetEase und QQ Music werden durchsucht …"
+
+#: static/app.js
+msgid "{providers} is limiting requests right now. Search again in a minute."
+msgstr "{providers} begrenzt gerade die Anfragen. Suchen Sie in einer Minute erneut."
+
+#. Translators: {places} are "as NAME", "on Megalobiz" and "via syncedlyrics (…)"
+#: static/app.js
+msgid "No synced lyrics from LRCLIB, NetEase or QQ Music - also searched {places}."
+msgstr ""
+"Keine synchronisierten Liedtexte bei LRCLIB, NetEase oder QQ Music – auch gesucht: {places}."
+
+#: static/app.js
+msgid "♪ Marked as instrumental by {providers} - this track most likely has no lyrics."
+msgstr ""
+"♪ Als instrumental gekennzeichnet von {providers} – dieser Titel hat höchstwahrscheinlich "
+"keinen Liedtext."
+
+#: static/app.js
+msgid "No results match this track's title and artist."
+msgstr "Keine Ergebnisse passen zu Titel und Künstler."
+
+#: static/app.js
+msgid "Best match"
+msgstr "Bester Treffer"
+
+#: static/app.js
+msgid "Exact match"
+msgstr "Exakter Treffer"
+
+#: static/app.js
+msgid "unknown artist"
+msgstr "unbekannter Künstler"
+
+#: static/app.js
+msgid "not verified"
+msgstr "ungeprüft"
+
+#: static/app.js
+msgid "Hide {n} result for other titles or artists"
+msgid_plural "Hide {n} results for other titles or artists"
+msgstr[0] "{n} Ergebnis für andere Titel oder Künstler ausblenden"
+msgstr[1] "{n} Ergebnisse für andere Titel oder Künstler ausblenden"
+
+#: static/app.js
+msgid "Show {n} result for other titles or artists"
+msgid_plural "Show {n} results for other titles or artists"
+msgstr[0] "{n} Ergebnis für andere Titel oder Künstler anzeigen"
+msgstr[1] "{n} Ergebnisse für andere Titel oder Künstler anzeigen"
+
+#: static/app.js
+msgid "Search with other terms"
+msgstr "Mit anderen Begriffen suchen"
+
+#: static/app.js
+msgid "Artist"
+msgstr "Künstler"
+
+#: static/app.js
+msgid "Search"
+msgstr "Suchen"
+
+#: static/app.js
+msgid "Search again, without the cache"
+msgstr "Erneut suchen, ohne gemerkte Ergebnisse"
+
+#: static/app.js
+msgid "Also search as {names}"
+msgstr "Auch suchen als {names}"
+
+#: static/app.js
+msgid "Typed in"
+msgstr "Eingegeben"
+
+#: static/app.js
+msgid "Type or paste lyrics yourself"
+msgstr "Liedtext selbst eingeben oder einfügen"
+
+#: static/app.js
+msgid "The lyrics' page at {site}"
+msgstr "Die Seite des Liedtexts bei {site}"
+
+#: static/app.js
+msgid "Romanize when saving"
+msgstr "Beim Speichern romanisieren"
+
+#: static/app.js
+msgid "(already Latin)"
+msgstr "(schon lateinisch)"
+
+#: static/app.js
+msgid ""
+"Detected script; the original stays, the romanized line goes below it (Settings: Romanization "
+"layout)."
+msgstr ""
+"Erkannte Schrift; das Original bleibt, die romanisierte Zeile kommt darunter (Einstellungen: "
+"Anordnung der Romanisierung)."
+
+#: static/app.js
+msgid "Detected script; romanized lines replace the original (Settings: Romanization layout)."
+msgstr ""
+"Erkannte Schrift; romanisierte Zeilen ersetzen das Original (Einstellungen: Anordnung der "
+"Romanisierung)."
+
+#: static/app.js
+msgid "Save and go to the next track"
+msgstr "Speichern und weiter zum nächsten Titel"
+
+#: static/app.js
+msgid "Save"
+msgstr "Speichern"
+
+#: static/app.js
+msgid ""
+"Saves the confident match for each track, like lyrembed --auto. Tracks that already have lyrics "
+"are skipped unless you allow replacing them; instrumentals and tracks with incomplete tags are "
+"skipped too."
+msgstr ""
+"Speichert für jeden Titel den sicheren Treffer, wie lyrembed --auto. Titel, die schon einen "
+"Liedtext haben, werden übersprungen, außer Sie erlauben das Ersetzen; auch Instrumentals und "
+"Titel mit unvollständigen Tags werden übersprungen."
+
+#: static/app.js
+msgid ""
+"Romanizes each track in the script lyrembed detects; Han characters nothing else decides are "
+"read as Chinese. The layout follows the setting “Romanization layout”. The previous lyrics are "
+"backed up first."
+msgstr ""
+"Romanisiert jeden Titel in der Schrift, die lyrembed erkennt; Han-Zeichen, über die sonst "
+"nichts entscheidet, werden chinesisch gelesen. Die Anordnung folgt der Einstellung „Anordnung "
+"der Romanisierung“. Die vorherigen Liedtexte werden zuerst gesichert."
+
+#: static/app.js
+msgid ""
+"Writes each track's embedded lyrics to a .lrc file next to it. A differing .lrc file is backed "
+"up first."
+msgstr ""
+"Schreibt den eingebetteten Liedtext jedes Titels in eine .lrc-Datei daneben. Eine abweichende "
+".lrc-Datei wird zuerst gesichert."
+
+#: static/app.js
+msgid "Deletes the embedded lyrics. They are backed up first."
+msgstr "Löscht die eingebetteten Liedtexte. Sie werden zuerst gesichert."
+
+#: static/app.js
+msgid ""
+"Adds the ISRC of each track's recording. The album is found by its MusicBrainz album ID "
+"(MusicBrainz Picard writes one), else by searching for its title and album artist; a release "
+"found by searching is only used when every track of the album fits it (number, title, length). "
+"An ISRC a track already has is kept. Try a dry run first: it names each release it found."
+msgstr ""
+"Ergänzt die ISRC der Aufnahme jedes Titels. Das Album wird über seine MusicBrainz-Album-ID "
+"gefunden (MusicBrainz Picard schreibt eine), sonst durch eine Suche nach Titel und "
+"Albumkünstler; eine so gefundene Veröffentlichung wird nur verwendet, wenn jeder Titel des "
+"Albums dazu passt (Nummer, Titel, Länge). Eine vorhandene ISRC bleibt erhalten. Machen Sie "
+"zuerst einen Probelauf: Er nennt jede gefundene Veröffentlichung."
+
+#: static/app.js
+msgid "WAITING"
+msgstr "WARTET"
+
+#: static/app.js
+msgid "NOTE"
+msgstr "HINWEIS"
+
+#: static/app.js
+msgid "DONE"
+msgstr "FERTIG"
+
+#: static/app.js
+msgid "WOULD SAVE"
+msgstr "GEPLANT"
+
+#: static/app.js
+msgid "FAILED"
+msgstr "FEHLER"
+
+#: static/app.js
+msgid "SKIPPED"
+msgstr "ÜBERSPRUNGEN"
+
+#: static/app.js
+msgid "Delete the lyrics of {n} track?"
+msgid_plural "Delete the lyrics of {n} tracks?"
+msgstr[0] "Den Liedtext von {n} Titel löschen?"
+msgstr[1] "Die Liedtexte von {n} Titeln löschen?"
+
+#: static/app.js
+msgid "Run one action on many tracks"
+msgstr "Eine Aktion für viele Titel"
+
+#: static/app.js
+msgid "Runs without further questions; you can stop it between tracks."
+msgstr "Läuft ohne weitere Rückfragen; zwischen den Titeln können Sie anhalten."
+
+#: static/app.js
+msgid "Also replace lyrics that are already there"
+msgstr "Auch vorhandene Liedtexte ersetzen"
+
+#: static/app.js
+msgid "(backed up first)"
+msgstr "(werden zuerst gesichert)"
+
+#: static/app.js
+msgid "Dry run: look up and report, write nothing"
+msgstr "Probelauf: nachschlagen und berichten, nichts schreiben"
+
+#: static/app.js
+msgid "Dry run: search and report, write nothing"
+msgstr "Probelauf: suchen und berichten, nichts schreiben"
+
+#: static/app.js
+msgid "Romanize what it saves"
+msgstr "Gespeicherte Liedtexte romanisieren"
+
+#: static/app.js
+msgid "as the setting says"
+msgstr "wie in den Einstellungen"
+
+#: static/app.js
+msgid "yes"
+msgstr "ja"
+
+#: static/app.js
+msgid "no"
+msgstr "nein"
+
+#: static/app.js
+msgid "Also delete the .lrc file next to {n} of these tracks"
+msgid_plural "Also delete the .lrc files next to {n} of these tracks"
+msgstr[0] "Auch die .lrc-Datei neben {n} dieser Titel löschen"
+msgstr[1] "Auch die .lrc-Dateien neben {n} dieser Titel löschen"
+
+#: static/app.js
+msgid "(most players would keep showing them)"
+msgstr "(die meisten Player würden sie weiterhin anzeigen)"
+
+#: static/app.js
+msgid "Tracks: {chosen} of {total}"
+msgstr "Titel: {chosen} von {total}"
+
+#: static/app.js
+msgid "All"
+msgstr "Alle"
+
+#: static/app.js
+msgid "None"
+msgstr "Keine"
+
+#: static/app.js
+msgid "Without ISRC"
+msgstr "Ohne ISRC"
+
+#: static/app.js
+msgid "Without lyrics"
+msgstr "Ohne Liedtext"
+
+#: static/app.js
+msgid "With lyrics"
+msgstr "Mit Liedtext"
+
+#: static/app.js
+msgid "NO ISRC"
+msgstr "KEINE ISRC"
+
+#: static/app.js
+msgid "Start the dry run"
+msgstr "Probelauf starten"
+
+#: static/app.js
+msgid "Start"
+msgstr "Starten"
+
+#: static/app.js
+msgid "{n} track sent to MusicBrainz Picard."
+msgid_plural "{n} tracks sent to MusicBrainz Picard."
+msgstr[0] "{n} Titel an MusicBrainz Picard übergeben."
+msgstr[1] "{n} Titel an MusicBrainz Picard übergeben."
+
+#: static/app.js
+msgid "No album"
+msgstr "Kein Album"
+
+#: static/app.js
+msgid "Open in Picard"
+msgstr "In Picard öffnen"
+
+#: static/app.js
+msgid "Not found on MusicBrainz, or not fitting what was found: {tracks}."
+msgstr "Bei MusicBrainz nicht gefunden oder nicht zum Gefundenen passend: {tracks}."
+
+#: static/app.js
+msgid "Tag them in Picard (it writes the album's MusicBrainz ID), then run this again."
+msgstr ""
+"Taggen Sie sie in Picard (es schreibt die MusicBrainz-ID des Albums) und starten Sie die Aktion "
+"dann erneut."
+
+#: static/app.js
+msgid "Picard isn't installed here: open the folders in it by hand."
+msgstr "Picard ist hier nicht installiert: Öffnen Sie die Ordner dort von Hand."
+
+#: static/app.js
+msgid "On MusicBrainz without an ISRC"
+msgstr "Bei MusicBrainz ohne ISRC"
+
+#: static/app.js
+msgid ""
+"MusicBrainz knows these recordings but has no ISRC for them; Picard can't add one. ISRCs can be "
+"added on MusicBrainz itself."
+msgstr ""
+"MusicBrainz kennt diese Aufnahmen, hat aber keine ISRC für sie; Picard kann keine ergänzen. "
+"ISRCs lassen sich bei MusicBrainz selbst eintragen."
+
+#: static/app.js
+msgid "dry run"
+msgstr "Probelauf"
+
+#: static/app.js
+msgid "Stopping after this track…"
+msgstr "Hält nach diesem Titel an …"
+
+#: static/app.js
+msgid "Running…"
+msgstr "Läuft …"
+
+#: static/app.js
+msgid "Stopped"
+msgstr "Angehalten"
+
+#: static/app.js
+msgid "Done"
+msgstr "Fertig"
+
+#: static/app.js
+msgid "Would save"
+msgstr "Würde speichern"
+
+#: static/app.js
+msgid "The previous lyrics were backed up to {folder}"
+msgstr "Die vorherigen Liedtexte wurden gesichert in {folder}"
+
+#: static/app.js
+msgid "New run"
+msgstr "Neuer Lauf"
+
+#: static/app.js
+msgid "Stop"
+msgstr "Anhalten"
+
+#: static/app.js
+msgid "on"
+msgstr "ein"
+
+#: static/app.js
+msgid "off"
+msgstr "aus"
+
+#: static/app.js
+msgid "empty"
+msgstr "leer"
+
+#: static/app.js
+msgid "needs a number"
+msgstr "braucht eine Zahl"
+
+#: static/app.js
+msgid "needs a whole number"
+msgstr "braucht eine ganze Zahl"
+
+#: static/app.js
+msgid "Loading the settings…"
+msgstr "Einstellungen werden geladen …"
+
+#: static/app.js
+msgid "Saved to {file}."
+msgstr "Gespeichert in {file}."
+
+#: static/app.js
+msgid "changed"
+msgstr "geändert"
+
+#: static/app.js
+msgid "One per line."
+msgstr "Einer pro Zeile."
+
+#. Translators: {problem} is "needs a number" and the like
+#: static/app.js
+msgid "{setting} {problem}."
+msgstr "{setting} {problem}."
+
+#: static/app.js
+msgid "Back to the default ({value})"
+msgstr "Zurück zur Vorgabe ({value})"
+
+#: static/app.js
+msgid ""
+"Saved to {file}. Options given on the command line (such as --sidecar) still apply to this run."
+msgstr ""
+"Gespeichert in {file}. Auf der Befehlszeile angegebene Optionen (wie --sidecar) gelten in "
+"diesem Lauf weiterhin."
+
+#: static/app.js
+msgid "This is lyrembed {version}."
+msgstr "Dies ist lyrembed {version}."
+
+#: static/app.js
+msgid "It runs as a server: it is updated with a new image."
+msgstr "Es läuft als Server und wird mit einem neuen Image aktualisiert."
+
+#: static/app.js
+msgid "Looking…"
+msgstr "Wird gesucht …"
+
+#: static/app.js
+msgid "{n} unsaved change"
+msgid_plural "{n} unsaved changes"
+msgstr[0] "{n} nicht gespeicherte Änderung"
+msgstr[1] "{n} nicht gespeicherte Änderungen"
+
+#: static/app.js
+msgid "No unsaved changes"
+msgstr "Keine nicht gespeicherten Änderungen"
+
+#: static/app.js
+msgid "fix the marked fields first"
+msgstr "korrigieren Sie zuerst die markierten Felder"
+
+#: static/app.js
+msgid "Undo changes"
+msgstr "Änderungen rückgängig machen"
+
+#: static/app.js
+msgid "Save settings"
+msgstr "Einstellungen speichern"
+
+#: static/app.js
+msgid "Artist aliases saved."
+msgstr "Aliasnamen gespeichert."
+
+#: static/app.js
+msgid "Artist aliases"
+msgstr "Aliasnamen von Künstlern"
+
+#: static/app.js
+msgid ""
+"Names that mean the same artist, so a search for one finds the others, for example “Hoshino Gen "
+"= 星野源”. Your groups are added to the built-in ones; a group sharing a name with one is merged "
+"into it."
+msgstr ""
+"Namen, die denselben Künstler meinen, sodass eine Suche nach dem einen auch die anderen findet, "
+"z. B. „Hoshino Gen = 星野源“. Ihre Gruppen ergänzen die mitgelieferten; eine Gruppe, die einen "
+"Namen mit einer solchen teilt, wird mit ihr zusammengeführt."
+
+#: static/app.js
+msgid "{label}, one per line, names separated by “=”"
+msgstr "{label}, eine pro Zeile, Namen durch „=“ getrennt"
+
+#: static/app.js
+msgid "Your groups"
+msgstr "Ihre Gruppen"
+
+#: static/app.js
+msgid "“{name}” needs at least one other name."
+msgstr "„{name}“ braucht mindestens einen weiteren Namen."
+
+#: static/app.js
+msgid "Save aliases"
+msgstr "Aliasnamen speichern"
+
+#: static/app.js
+msgid "{n} built-in group"
+msgid_plural "{n} built-in groups"
+msgstr[0] "{n} mitgelieferte Gruppe"
+msgstr[1] "{n} mitgelieferte Gruppen"
+
+#: static/app.js
+msgid "Filter"
+msgstr "Filter"
+
+#: static/app.js
+msgid "Filter by name"
+msgstr "Nach Namen filtern"
+
+#: static/app.js
+msgid "Embedded"
+msgstr "Eingebettet"
+
+#: static/app.js
+msgid "The browser could not play this file: {error}"
+msgstr "Der Browser konnte diese Datei nicht wiedergeben: {error}"
+
+#: static/app.js
+msgid "Replace your changes with version {number}?"
+msgstr "Ihre Änderungen durch Fassung {number} ersetzen?"
+
+#: static/app.js
+msgid "Back to the track"
+msgstr "Zurück zum Titel"
+
+#: static/app.js
+msgid "Back"
+msgstr "Zurück"
+
+#: static/app.js
+msgid "Version"
+msgstr "Fassung"
+
+#: static/app.js
+msgid "Edited text"
+msgstr "Bearbeiteter Text"
+
+#: static/app.js
+msgid "Getting the track ready…"
+msgstr "Titel wird vorbereitet …"
+
+#: static/app.js
+msgid "Back 5 seconds"
+msgstr "5 Sekunden zurück"
+
+#: static/app.js
+msgid "Forward 5 seconds"
+msgstr "5 Sekunden vor"
+
+#: static/app.js
+msgid "Start this line at the current position"
+msgstr "Diese Zeile an der aktuellen Position beginnen lassen"
+
+#: static/app.js
+msgid "Now"
+msgstr "Jetzt"
+
+#: static/app.js
+msgid "No lyrics yet: switch to text to type or paste them."
+msgstr "Noch kein Liedtext: Wechseln Sie zum Text, um ihn einzugeben oder einzufügen."
+
+#: static/app.js
+msgid "Paste or type the lyrics. Lines like [01:23.45] make them synced."
+msgstr ""
+"Fügen Sie den Liedtext ein oder geben Sie ihn ein. Zeilen wie [01:23.45] machen ihn "
+"synchronisiert."
+
+#: static/app.js
+msgid "Timing"
+msgstr "Zeiten"
+
+#: static/app.js
+msgid ""
+"Moves all lines; negative is earlier. To fix one line, press {button} on it when it should "
+"start."
+msgstr ""
+"Verschiebt alle Zeilen; negativ heißt früher. Um eine Zeile zu korrigieren, drücken Sie bei ihr "
+"{button}, wenn sie beginnen soll."
+
+#: static/app.js
+msgid ""
+"The lyrics carry an {tag} tag, already counted in the times shown. A timing change writes it "
+"into the timestamps."
+msgstr ""
+"Der Liedtext enthält einen Tag {tag}, der in den angezeigten Zeiten schon berücksichtigt ist. "
+"Eine Änderung der Zeiten schreibt ihn in die Zeitmarken."
+
+#: static/app.js
+msgid "Reset timing"
+msgstr "Zeiten zurücksetzen"
+
+#: static/app.js
+msgid "Text"
+msgstr "Text"
+
+#: static/app.js
+msgid "Romanize…"
+msgstr "Romanisieren …"
+
+#: static/app.js
+msgid "Edit as text"
+msgstr "Als Text bearbeiten"
+
+#: static/app.js
+msgid "Back to the lines"
+msgstr "Zurück zu den Zeilen"
+
+#: static/app.js
+msgid "Plain lyrics"
+msgstr "Liedtext ohne Zeitmarken"
+
+#: static/app.js
+msgid ""
+"No timestamps yet. Play the track and press {button} (or N) on each line as it starts to make "
+"them synced."
+msgstr ""
+"Noch keine Zeitmarken. Spielen Sie den Titel ab und drücken Sie am Anfang jeder Zeile {button} "
+"(oder N), um ihn zu synchronisieren."
+
+#: static/app.js
+msgid "Keys: Space plays and pauses, ← and → jump 5 s, N starts the chosen line now."
+msgstr ""
+"Tasten: Leertaste für Wiedergabe und Pause, ← und → springen 5 s, N lässt die gewählte Zeile "
+"jetzt beginnen."
+
+#: static/app.js
+msgid "Unsaved changes"
+msgstr "Nicht gespeicherte Änderungen"
+
+#: static/app.js
+msgid "Not saved yet"
+msgstr "Noch nicht gespeichert"
+
+#: static/app.js
+msgid "No changes"
+msgstr "Keine Änderungen"
+
+#: static/app.js
+msgid "Nothing is written to the file until you save. Ctrl+S saves."
+msgstr "In die Datei wird erst geschrieben, wenn Sie speichern (auch mit Strg+S)."
+
+#: static/app.js
+msgid "This is what the file has."
+msgstr "So steht es in der Datei."
+
+#: static/app.js
+msgid "Next track"
+msgstr "Nächster Titel"
+
+#: static/app.js
+msgid "Nothing changed: the lyrics have nothing this romanization converts."
+msgstr "Nichts geändert: Der Liedtext enthält nichts, was diese Romanisierung umwandelt."
+
+#: static/app.js
+msgid "Loading…"
+msgstr "Wird geladen …"
+
+#: static/app.js
+msgid "(detected)"
+msgstr "(erkannt)"
+
+#: static/app.js
+msgid "Needs: {command}"
+msgstr "Benötigt: {command}"
+
+#: static/app.js
+msgid "{label} that nothing else decides:"
+msgstr "{label}, über die sonst nichts entscheidet:"
+
+#: static/app.js
+msgid "Han characters"
+msgstr "Han-Zeichen"
+
+#: static/app.js
+msgid "Mandarin → Pīnyīn"
+msgstr "Mandarin → Pīnyīn"
+
+#: static/app.js
+msgid "Cantonese → Jyutping"
+msgstr "Kantonesisch → Jyutping"
+
+#: static/app.js
+msgid "Japanese → Rōmaji"
+msgstr "Japanisch → Rōmaji"
+
+#: static/app.js
+msgid "Layout"
+msgstr "Anordnung"
+
+#: static/app.js
+msgid "Converting…"
+msgstr "Wird umgewandelt …"
+
+#: static/app.js
+msgid "Apply"
+msgstr "Anwenden"
+
+#: static/login.js
+msgid "lyrembed doesn't answer."
+msgstr "lyrembed antwortet nicht."
+
+#: static/login.js
+msgid "Logging in didn't work ({status})."
+msgstr "Die Anmeldung ist fehlgeschlagen ({status})."
+
+#: static/index.html static/login.html
+msgid "lyrembed's page needs JavaScript."
+msgstr "Die Seite von lyrembed benötigt JavaScript."
+
+#: static/login.html
+msgid "lyrembed – log in"
+msgstr "lyrembed – Anmeldung"
+
+#: static/login.html
+msgid "This lyrembed runs as a server. Enter its password to open the page."
+msgstr "Dieses lyrembed läuft als Server. Geben Sie sein Passwort ein, um die Seite zu öffnen."
+
+#: static/login.html
+msgid "Password"
+msgstr "Passwort"
+
+#: static/login.html
+msgid "Log In"
+msgstr "Anmelden"

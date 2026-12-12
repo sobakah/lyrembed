@@ -42,7 +42,7 @@ lyrembed = "lyrembed.cli:main"
 packages = ["lyrembed"]
 
 [tool.setuptools.package-data]
-lyrembed = ["aliases.json", "static/*.html", "static/*.js", "static/*.css", "static/*.svg", "static/vendor/*"]
+lyrembed = ["aliases.json", "translations/*.po", "static/*.html", "static/*.js", "static/*.css", "static/*.svg", "static/vendor/*"]
 
 [tool.setuptools.dynamic]
 # Single source of truth; read statically, the package is not imported.

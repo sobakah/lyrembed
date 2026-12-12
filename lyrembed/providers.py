@@ -25,7 +25,8 @@ try:
 except ImportError:  # pragma: no cover
     from requests.packages.urllib3.util.retry import Retry  # type: ignore
 
-from . import config
+from . import config, i18n
+from .i18n import mark, tr
 from .text import (
     TIMESTAMP_REGEX,
     clean_tag,
@@ -133,7 +134,8 @@ class _DaemonPool:
 
     def submit(self, call, *args) -> Future:
         future: Future = Future()
-        self._jobs.put((future, call, args))
+        # Their messages are for whoever asked: in that language.
+        self._jobs.put((future, i18n.bound(call), args))
         return future
 
     def shutdown(self, wait: bool = True, cancel_futures: bool = False) -> None:
@@ -279,14 +281,14 @@ def _tolerance() -> int:
 
 def _describe_error(exc: Exception) -> str:
     if isinstance(exc, requests.Timeout):
-        return "Timeout"
+        return tr("Timeout")
     if isinstance(exc, requests.ConnectionError):
-        return "Connection failed"
+        return tr("Connection failed")
     if isinstance(exc, requests.HTTPError):
         response = getattr(exc, "response", None)
         if response is not None:
-            return f"HTTP {response.status_code} ({response.reason or 'error'})"
-        return str(exc) or "HTTP error"
+            return f"HTTP {response.status_code} ({response.reason or tr('error')})"
+        return str(exc) or tr("HTTP error")
     return type(exc).__name__
 
 
@@ -368,7 +370,7 @@ class RateLimited(requests.HTTPError):
     """HTTP 429, with the wait the server asked for."""
 
     def __init__(self, wait: float) -> None:
-        super().__init__(f"HTTP 429 (Too Many Requests, retry after {wait:g}s)")
+        super().__init__(tr("HTTP 429 (too many requests, try again after {seconds} s)", seconds=f"{wait:g}"))
         self.wait = wait
 
 
@@ -418,7 +420,7 @@ def query_lrclib(title: str, artist: str, album: str, duration: int, report: Sea
             refused.set()
             raise RateLimited(_retry_after(response))
         if response.status_code != 200:
-            reason = response.reason or "Unexpected status"
+            reason = response.reason or tr("unexpected status")
             raise requests.HTTPError(f"HTTP {response.status_code} ({reason})")
         payload = response.json()
         if isinstance(payload, dict):
@@ -435,7 +437,7 @@ def query_lrclib(title: str, artist: str, album: str, duration: int, report: Sea
                 endpoint, payload = future.result()
             except RateLimited as exc:
                 report.mark_rate_limited("LRCLIB", exc.wait)
-                report.add_error("LRCLIB", "Rate limited (HTTP 429): too many requests, try again later")
+                report.add_error("LRCLIB", tr("Rate limited (HTTP 429): too many requests, try again later"))
                 continue
             except (requests.RequestException, ValueError) as exc:
                 report.add_error("LRCLIB", _describe_error(exc) if isinstance(exc, requests.RequestException) else str(exc))
@@ -531,19 +533,19 @@ def query_netease(title: str, artist: str, duration: int, report: SearchReport,
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, dict):
-            raise ValueError("Unexpected response format")
+            raise ValueError(tr("Unexpected response format"))
         if payload.get("code") not in (None, 200):
             # -462: NetEase wants a verified (phone-bound) account - its way
             # of turning away a client that sent too many requests.
-            raise ValueError(f"refused the search (code {payload.get('code')}) - rate-limited? "
-                             f"Press R to try again later")
+            raise ValueError(tr("refused the search (code {code}) - rate-limited? Try again later",
+                                code=payload.get("code")))
         result = payload.get("result")
         if result is None:
             return []
         if not isinstance(result, dict):
             # The /search/get/web endpoint started returning an encrypted
             # string; staying silent made the provider look merely empty.
-            raise ValueError("Unexpected response format (endpoint changed?)")
+            raise ValueError(tr("Unexpected response format (endpoint changed?)"))
         songs = result.get("songs")
         return [s for s in songs if isinstance(s, dict)] if isinstance(songs, list) else []
 
@@ -577,8 +579,8 @@ def query_netease(title: str, artist: str, duration: int, report: SearchReport,
 
     plausible = sorted((song for song in songs if fit(song)), key=fit, reverse=True)
     if songs and not plausible and clean_a:
-        report.add_error("NetEase", "returned only unrelated songs - it does so when rate-limiting, "
-                                    "or when it does not know the song. Press R to try again later")
+        report.add_error("NetEase", tr("returned only unrelated songs - it does so when rate-limiting, "
+                                       "or when it does not know the song. Try again later"))
     songs = plausible[:_NETEASE_LYRIC_FETCHES]
     if not songs:
         return []
@@ -609,7 +611,7 @@ def query_netease(title: str, artist: str, duration: int, report: SearchReport,
             try:
                 song, lyric, romanized, pure = future.result()
             except (requests.RequestException, ValueError) as exc:
-                report.add_error("NetEase", _describe_error(exc) if isinstance(exc, requests.RequestException) else "Invalid response")
+                report.add_error("NetEase", _describe_error(exc) if isinstance(exc, requests.RequestException) else tr("Invalid response"))
                 continue
 
             artist_names = artist_names_of(song)
@@ -637,7 +639,7 @@ def query_netease(title: str, artist: str, duration: int, report: SearchReport,
             candidates.append(Candidate.build(album=album_name, text=lyric, **common))
             if has_timestamps(romanized):
                 candidates.append(
-                    Candidate.build(album=f"{album_name} · user romanization", text=romanized, **common)
+                    Candidate.build(album=tr("{album} · user romanization", album=album_name), text=romanized, **common)
                 )
     return candidates
 
@@ -713,14 +715,14 @@ def query_qqmusic(title: str, artist: str, duration: int, report: SearchReport,
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, dict):
-            raise ValueError("Unexpected response format")
+            raise ValueError(tr("Unexpected response format"))
         if payload.get("code") not in (None, 0):
-            raise ValueError(f"refused the search (code {payload.get('code')})")
+            raise ValueError(tr("refused the search (code {code})", code=payload.get("code")))
         data = payload.get("data")
         block = data.get("song") if isinstance(data, dict) else None
         songs = block.get("list") if isinstance(block, dict) else None
         if not isinstance(songs, list):
-            raise ValueError("Unexpected response format (endpoint changed?)")
+            raise ValueError(tr("Unexpected response format (endpoint changed?)"))
         return [song for song in songs if isinstance(song, dict) and song.get("songmid")]
 
     songs: list[dict] = []
@@ -751,7 +753,7 @@ def query_qqmusic(title: str, artist: str, duration: int, report: SearchReport,
 
     plausible = sorted((song for song in songs if fit(song)), key=fit, reverse=True)
     if songs and not plausible and clean_a:
-        report.add_error("QQ Music", "returned only unrelated songs - it does so when it does not know the song")
+        report.add_error("QQ Music", tr("returned only unrelated songs - it does so when it does not know the song"))
     songs = plausible[:_QQMUSIC_LYRIC_FETCHES]
     if not songs:
         return []
@@ -762,7 +764,7 @@ def query_qqmusic(title: str, artist: str, duration: int, report: SearchReport,
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, dict):
-            raise ValueError("Invalid response")
+            raise ValueError(tr("Invalid response"))
         # A non-zero retcode is QQ Music's "no lyrics for this song".
         lyric = payload.get("lyric") if payload.get("retcode") == 0 else ""
         return song, lyric if isinstance(lyric, str) else ""
@@ -824,7 +826,8 @@ def query_megalobiz(title: str, artist: str, duration: int, report: SearchReport
     with _MEGALOBIZ_BLOCK:
         wait = _megalobiz_blocked_until - time.monotonic()
     if wait > 0:
-        report.add_error("Megalobiz", f"skipped: rate limit reached, free again in {_format_wait(wait)}")
+        report.add_error("Megalobiz", tr("skipped: rate limit reached, free again in {time}",
+                                         time=_format_wait(wait)))
         return []
 
     clean_t, clean_a = _cleaned(title), _cleaned(artist)
@@ -846,16 +849,17 @@ def query_megalobiz(title: str, artist: str, duration: int, report: SearchReport
                 _megalobiz_blocked_until = time.monotonic() + wait
             raise RateLimited(wait)
         if response.status_code == 401:
-            raise ValueError("API key rejected (api.megalobiz_api_key)")
+            raise ValueError(tr("API key rejected (api.megalobiz_api_key)"))
         response.raise_for_status()
         payload = response.json()
         if not isinstance(payload, dict):
-            raise ValueError("Unexpected response format")
+            raise ValueError(tr("Unexpected response format"))
         return payload
 
     def report_error(exc: Exception) -> None:
         if isinstance(exc, RateLimited):
-            report.add_error("Megalobiz", f"rate limit reached, skipped for {_format_wait(exc.wait)}")
+            report.add_error("Megalobiz", tr("rate limit reached, skipped for {time}",
+                                             time=_format_wait(exc.wait)))
         elif isinstance(exc, requests.RequestException):
             report.add_error("Megalobiz", _describe_error(exc))
         else:
@@ -916,7 +920,7 @@ def query_megalobiz(title: str, artist: str, duration: int, report: SearchReport
             provider="MEGALOBIZ",
             artist=sheet.get("artist") or item.get("artist") or "",
             title=sheet.get("title") or item.get("title") or clean_t,
-            album=f"synced by {by}" if by else "Megalobiz",
+            album=tr("synced by {name}", name=by) if by else "Megalobiz",
             text=text,
             duration=seconds_of(sheet) or seconds_of(item),
             track_duration=duration,
@@ -986,7 +990,7 @@ def query_syncedlyrics(title: str, artist: str, report: SearchReport,
             if text and text.strip():
                 texts.append(text.strip())
     except FutureTimeout:
-        report.add_error("syncedlyrics", f"Timeout after {limit:g}s")
+        report.add_error("syncedlyrics", tr("Timeout after {seconds} s", seconds=f"{limit:g}"))
     finally:
         pool.shutdown(wait=False, cancel_futures=True)
 
@@ -997,7 +1001,7 @@ def query_syncedlyrics(title: str, artist: str, report: SearchReport,
             provider="SYNCEDLYRICS",
             artist="",
             title=clean_t,
-            album="source unknown",
+            album=tr("source unknown"),
             text=text,
             unverified=True,
         )
@@ -1307,7 +1311,8 @@ class MusicBrainzBusy(requests.HTTPError):
     Pause steps (core._patiently)."""
 
     def __init__(self, reason: str, wait: float = 0.0) -> None:
-        super().__init__(f"MusicBrainz refused (503): {reason}" if reason else "MusicBrainz refused (503)")
+        super().__init__(tr("MusicBrainz refused (503): {reason}", reason=reason) if reason
+                         else tr("MusicBrainz refused (503)"))
         self.reason, self.wait = reason, wait
 
 
@@ -1379,14 +1384,14 @@ def musicbrainz_release(release_id: str) -> list[ReleaseTrack] | None:
     ISRCs added on MusicBrainz meanwhile."""
     release_id = release_id.strip().lower()
     if not is_musicbrainz_id(release_id):
-        raise ValueError(f"'{release_id}' is no MusicBrainz ID")
+        raise ValueError(tr("'{id}' is no MusicBrainz ID", id=release_id))
     response = _musicbrainz_get(f"release/{release_id}", {"inc": "recordings isrcs", "fmt": "json"})
     if response.status_code == 404:
         return None
     response.raise_for_status()
     payload = response.json()
     if not isinstance(payload, dict) or not isinstance(payload.get("media"), list):
-        raise ValueError("Unexpected MusicBrainz response")
+        raise ValueError(tr("Unexpected MusicBrainz response"))
     tracks = []
     for medium in payload["media"]:
         if not isinstance(medium, dict):
@@ -1447,17 +1452,17 @@ def musicbrainz_search_releases(album: str = "", artist: str = "", release_group
     caller checks each against the files. Raises requests/ValueError errors."""
     if release_group:
         if not is_musicbrainz_id(release_group):
-            raise ValueError(f"'{release_group}' is no MusicBrainz ID")
+            raise ValueError(tr("'{id}' is no MusicBrainz ID", id=release_group))
         query = f"rgid:{release_group.strip().lower()}"
     else:
         if not album.strip() or not artist.strip():
-            raise ValueError("an album and an artist are needed to search")
+            raise ValueError(tr("an album and an artist are needed to search"))
         query = f"release:({_lucene_terms(album)}) AND artist:({_lucene_terms(artist)})"
     response = _musicbrainz_get("release", {"query": query, "limit": limit, "fmt": "json"})
     response.raise_for_status()
     payload = response.json()
     if not isinstance(payload, dict) or not isinstance(payload.get("releases"), list):
-        raise ValueError("Unexpected MusicBrainz response")
+        raise ValueError(tr("Unexpected MusicBrainz response"))
     found = []
     for release in payload["releases"]:
         if not isinstance(release, dict) or not is_musicbrainz_id(str(release.get("id") or "")):
@@ -1484,7 +1489,8 @@ def musicbrainz_instrumental(recording_id: str) -> str | None:
     caller to report. Answers are cached for the session.
     """
     if recording_id in _MB_CACHE:
-        return _MB_CACHE[recording_id]
+        verdict = _MB_CACHE[recording_id]
+        return tr(verdict) if verdict else None
     response = _musicbrainz_get(f"recording/{recording_id}", {"inc": "work-rels", "fmt": "json"})
     if response.status_code == 404:
         _MB_CACHE[recording_id] = None
@@ -1492,7 +1498,7 @@ def musicbrainz_instrumental(recording_id: str) -> str | None:
     response.raise_for_status()
     payload = response.json()
     if not isinstance(payload, dict):
-        raise ValueError("Unexpected MusicBrainz response")
+        raise ValueError(tr("Unexpected MusicBrainz response"))
 
     verdict = None
     works = []
@@ -1500,7 +1506,7 @@ def musicbrainz_instrumental(recording_id: str) -> str | None:
         if not isinstance(relation, dict) or relation.get("type") != "performance":
             continue
         if "instrumental" in (relation.get("attributes") or []):
-            verdict = "instrumental recording"
+            verdict = mark("instrumental recording")
             break
         work = relation.get("work")
         if isinstance(work, dict):
@@ -1508,6 +1514,6 @@ def musicbrainz_instrumental(recording_id: str) -> str | None:
     if verdict is None and works:
         languages = [set(w.get("languages") or ([w["language"]] if w.get("language") else [])) for w in works]
         if all(langs == {"zxx"} for langs in languages):
-            verdict = "work without lyrics"
+            verdict = mark("work without lyrics")
     _MB_CACHE[recording_id] = verdict
-    return verdict
+    return tr(verdict) if verdict else None

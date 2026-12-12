@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import html
 import itertools
 import json
 import logging
@@ -31,7 +32,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from . import config, container, core, providers, selfupdate, servermode, tagging, text, ui
+from . import config, container, core, i18n, providers, selfupdate, servermode, tagging, text, ui
+from .i18n import mark, tr, trn
 from .providers import Candidate, CachedSearch, SearchReport
 from .tagging import MetadataCache, TaggingError, TrackMeta
 
@@ -114,7 +116,8 @@ def candidate_json(cand: Candidate, number: int) -> dict:
         "diff": cand.diff if cand.duration_checked else None,
         "exact": cand.exact,
         "unverified": cand.unverified,
-        "mismatch": [label for label, ok in (("artist", cand.match_artist), ("title", cand.match_title)) if not ok],
+        "mismatch": [label for label, ok in ((tr("artist"), cand.match_artist), (tr("title"), cand.match_title))
+                     if not ok],
         "url": cand.url,
         "description": core.describe_candidate(number, cand),
     }
@@ -230,13 +233,13 @@ class Import:
 
 
 # --- bulk runs -----------------------------------------------------------------
-JOB_LABELS = {
+JOB_LABELS = mark({
     "fetch": "Fetch lyrics automatically",
     "romanize": "Romanize embedded lyrics",
     "sidecars": "Extract embedded lyrics to .lrc files",
     "delete": "Delete embedded lyrics",
     "isrc": "Add missing ISRCs from MusicBrainz",
-}
+})
 # The runs that can be dry runs.
 DRY_RUN_JOBS = ("fetch", "isrc")
 
@@ -281,7 +284,9 @@ class Job:
                     self.current = f"{step.prefix}: {step.activity}…"
                 elif isinstance(step, core.Pause):
                     if step.limited:
-                        self.current = f"{step.prefix}: {', '.join(step.limited)} is limiting requests; waiting {step.seconds:g} s"
+                        self.current = f"{step.prefix}: " + tr(
+                            "{providers} is limiting requests; waiting {seconds} s",
+                            providers=", ".join(step.limited), seconds=f"{step.seconds:g}")
                         self._add({"kind": "pause", "prefix": step.prefix, "message": self.current})
                     if self.stop.wait(step.seconds):
                         break
@@ -298,7 +303,7 @@ class Job:
                     break
         except Exception as exc:  # reported on the page, not lost in a thread
             log.exception("bulk run failed")
-            self.error = f"The run stopped on an error: {exc}"
+            self.error = tr("The run stopped on an error: {error}", error=exc)
         finally:
             steps.close()
             self.current = ""
@@ -310,7 +315,7 @@ class Job:
             count = len(self.rows)
         tally = self.tally
         return {
-            "action": self.action, "label": self.label, "dryRun": self.dry_run,
+            "action": self.action, "label": tr(self.label), "dryRun": self.dry_run,
             "running": self.running, "stopping": self.stop.is_set() and self.running,
             "stopped": self.stop.is_set() and not self.running, "error": self.error,
             "current": self.current, "total": self.total, "rows": rows, "count": count,
@@ -323,30 +328,44 @@ class Job:
 
 # The settings page's groups, in order; keys not listed land in "More".
 SETTING_GROUPS = [
-    ("Lyrics sources", [
+    (mark("Language"), [("settings", "language")]),
+    (mark("Lyrics sources"), [
         ("api", "enable_lrclib"), ("api", "enable_netease"), ("api", "enable_qqmusic"),
         ("api", "enable_megalobiz"), ("api", "megalobiz_api_key"), ("api", "enable_syncedlyrics"),
         ("api", "syncedlyrics_as_fallback"), ("api", "syncedlyrics_providers"), ("api", "enable_musicbrainz"),
     ]),
-    ("Lyrics and files", [
+    (mark("Lyrics and files"), [
         ("settings", "prefer_synced"), ("settings", "prefer_latin"), ("settings", "write_sidecar_lrc"),
         ("settings", "auto_romanize"), ("settings", "romanization_layout"), ("settings", "prefer_album_artist"),
         ("settings", "search_all_aliases"), ("settings", "sort_by_tags"), ("settings", "supported_extensions"),
         ("settings", "max_file_count"), ("settings", "max_search_depth"), ("settings", "id3_v2_version"),
         ("settings", "uslt_language"),
     ]),
-    ("Searching", [
+    (mark("Searching"), [
         ("api", "timeout_seconds"), ("api", "duration_tolerance_seconds"), ("api", "batch_delay_seconds"),
         ("api", "netease_search_limit"), ("api", "max_workers"), ("api", "retry_total"), ("api", "retry_backoff"),
         ("api", "syncedlyrics_timeout_seconds"), ("settings", "search_cache_entries"),
         ("settings", "non_latin_ratio_threshold"),
     ]),
-    ("Cleaning titles and artists", [("cleaning", key) for key in config.DEFAULT_CONFIG["cleaning"]]),
-    ("Terminal output", [("settings", "color")]),
-    ("Updates", [("settings", "check_for_updates")]),
+    (mark("Cleaning titles and artists"), [("cleaning", key) for key in config.DEFAULT_CONFIG["cleaning"]]),
+    (mark("Terminal output"), [("settings", "color")]),
+    (mark("Updates"), [("settings", "check_for_updates")]),
 ]
 # Derived from the version; a saved copy would freeze it.
 _HIDDEN_SETTINGS = {("api", "user_agent")}
+# What a choice means, for settings whose values are words for the config file.
+_CHOICE_LABELS = {
+    ("settings", "romanization_layout"): mark({
+        "replace": "Replace the original", "below": "Keep the original, romanized line below"}),
+    ("settings", "color"): mark({"auto": "Automatic", "always": "Always", "never": "Never"}),
+}
+
+
+def _choice_label(section: str, key: str, value) -> str:
+    if (section, key) == ("settings", "language"):
+        # Each in its own language, so it is found by whoever looks for it.
+        return tr("System language") if value == i18n.SYSTEM else i18n.languages()[value]
+    return tr(_CHOICE_LABELS.get((section, key), {}).get(value, "")) or str(value)
 
 
 def _setting_json(section: str, key: str) -> dict:
@@ -359,7 +378,9 @@ def _setting_json(section: str, key: str) -> dict:
     help_text = config.SETTING_HELP.get(section, {}).get(key, "")
     return {"section": section, "key": key, "kind": kind, "value": config.get(section, key),
             "default": default, "choices": list(choices) if choices else None,
-            "minimum": config._MINIMUMS.get((section, key)), "help": help_text}
+            "choiceLabels": [_choice_label(section, key, c) for c in choices] if choices else None,
+            "minimum": config._MINIMUMS.get((section, key)),
+            "name": tr(config.SETTING_NAMES.get(section, {}).get(key, key)), "help": tr(help_text)}
 
 
 # --- the state a page works on -----------------------------------------------
@@ -430,7 +451,7 @@ class WebSession:
     # tracks
     def _meta(self, index: int) -> TrackMeta:
         if not 0 <= index < len(self.files):
-            raise ApiError(404, "There is no such track in this folder (anymore).")
+            raise ApiError(404, tr("There is no such track in this folder (anymore)."))
         return self.cache.get(self.files[index])
 
     @staticmethod
@@ -490,7 +511,7 @@ class WebSession:
             path = self._meta(index).path
         data = self._cover_data(path)
         if data is None:
-            raise ApiError(404, "This track has no cover.")
+            raise ApiError(404, tr("This track has no cover."))
         return data, tagging.image_type(data)
 
     def _summary(self, index: int, meta: TrackMeta) -> dict:
@@ -547,7 +568,7 @@ class WebSession:
                 "importing": bool(self.importing and self.importing.running),
                 "imported": imported,
                 "returnUrl": self.return_url,
-                "returnName": self.return_name or "the previous page",
+                "returnName": self.return_name,
                 "autoRomanize": bool(config.get("settings", "auto_romanize", False)),
                 "romanizeBelow": str(config.get("settings", "romanization_layout", "replace")).lower() == "below",
             }
@@ -564,12 +585,13 @@ class WebSession:
         try:
             return self.mode.inside(path)
         except servermode.OutsideRoot as exc:
-            raise ApiError(403, str(exc)) from exc
+            raise ApiError(403, tr("'{folder}' is outside {root}, the only folder this server shows.",
+                                   folder=path, root=self.mode.root)) from exc
 
     def _enter_folder(self, raw: str) -> None:
         path = Path(raw.strip().strip("'\"")).expanduser()
         if not raw.strip():
-            raise ApiError(400, "Enter a folder.")
+            raise ApiError(400, tr("Enter a folder."))
         resolved = self._inside(path)
         files, problem = core.check_music_directory(resolved)
         if problem is not None:
@@ -580,8 +602,8 @@ class WebSession:
         with self.lock:
             # The run's rows point at tracks by their number in this folder.
             if self.job is not None and self.job.running:
-                raise ApiError(409, "A bulk run is still going; stop it or wait for it to finish "
-                                    "before opening another folder.")
+                raise ApiError(409, tr("A bulk run is still going; stop it or wait for it to finish "
+                                       "before opening another folder."))
             self.base_dir, self.files, self.problem = resolved, core.sort_files(files, self.cache), ""
 
     def folders(self, raw: str) -> dict:
@@ -599,7 +621,7 @@ class WebSession:
             path = self._inside(path)
             entries = sorted(path.iterdir(), key=lambda p: p.name.lower())
         except OSError as exc:
-            raise ApiError(400, f"Cannot open '{path}': {exc.strerror or exc}") from exc
+            raise ApiError(400, tr("Cannot open '{folder}': {error}", folder=path, error=exc.strerror or exc)) from exc
         extensions = core.scan_extensions()
         dirs, music = [], 0
         for entry in entries:
@@ -648,10 +670,12 @@ class WebSession:
         if not _is_alac(path):
             return {"mode": "direct", "note": ""}
         if shutil.which("ffmpeg") is None:
-            return {"mode": "none", "note": "Apple Lossless (ALAC) doesn't play in browsers, and ffmpeg, "
-                                            "which lyrembed needs to make a copy for listening, isn't installed."}
-        return {"mode": "converted", "note": "Apple Lossless (ALAC) doesn't play in browsers: you hear a "
-                                             "temporary FLAC copy. The file itself isn't changed."}
+            return {"mode": "none", "note": tr(
+                "Apple Lossless (ALAC) doesn't play in browsers, and ffmpeg, which lyrembed needs to make a "
+                "copy for listening, isn't installed.")}
+        return {"mode": "converted", "note": tr(
+            "Apple Lossless (ALAC) doesn't play in browsers: you hear a temporary FLAC copy. "
+            "The file itself isn't changed.")}
 
     def audio(self, index: int) -> tuple[Path, str]:
         """The file to play for track *index* and its type: the track itself,
@@ -659,7 +683,7 @@ class WebSession:
         with self.lock:
             path = self._meta(index).path
         if not path.is_file():
-            raise ApiError(404, f"'{path.name}' is no longer there; it was moved or deleted.")
+            raise ApiError(404, tr("'{file}' is no longer there; it was moved or deleted.", file=path.name))
         if not _is_alac(path):
             return path, _AUDIO_TYPES.get(path.suffix.lower(), "application/octet-stream")
         ffmpeg = shutil.which("ffmpeg")
@@ -687,8 +711,8 @@ class WebSession:
                                check=True, capture_output=True, timeout=300)
             except (OSError, subprocess.SubprocessError) as exc:
                 detail = getattr(exc, "stderr", b"") or b""
-                raise ApiError(500, f"Could not convert '{path.name}' for listening: "
-                                    f"{detail.decode(errors='replace').strip() or exc}") from exc
+                raise ApiError(500, tr("Could not convert '{file}' for listening: {error}", file=path.name,
+                                       error=detail.decode(errors="replace").strip() or exc)) from exc
             with self.lock:
                 self._converted[key] = copy
         return copy, "audio/flac"
@@ -698,7 +722,7 @@ class WebSession:
         """The choices of the terminal's romanization prompt, for the editor."""
         options = []
         for key, (label, available, package) in text.ROMANIZERS.items():
-            options.append({"key": key, "label": label, "available": bool(available()),
+            options.append({"key": key, "label": tr(label), "available": bool(available()),
                             "package": "" if key == "mixed" else package})
         return {
             "detected": text.detect_script(lyrics) if lyrics.strip() else "",
@@ -716,11 +740,11 @@ class WebSession:
         come back unchanged, without lyrics."""
         result, reason = core.auto_romanize(lyrics)
         key = text.detect_script(lyrics) if lyrics.strip() else ""
-        label = text.ROMANIZERS[key][0] if key in text.ROMANIZERS else ""
+        label = tr(text.ROMANIZERS[key][0]) if key in text.ROMANIZERS else ""
         return {
             "lyrics": result,
             "reason": reason,
-            "blocked": reason if reason.endswith("not installed") else "",
+            "blocked": reason if getattr(reason, "missing", False) else "",
             "language": label,
             "below": str(config.get("settings", "romanization_layout", "replace")).lower() == "below",
         }
@@ -728,12 +752,13 @@ class WebSession:
     @staticmethod
     def romanize(lyrics: str, key: str, han_default: str, keep_original: bool) -> dict:
         if key not in text.ROMANIZERS:
-            raise ApiError(400, f"Unknown romanization: {key}")
+            raise ApiError(400, tr("Unknown romanization: {key}", key=key))
         _, available, package = text.ROMANIZERS[key]
         missing = text.missing_packages(lyrics) if key == "mixed" else [] if available() else [package]
         if missing:
-            raise ApiError(400, f"Romanizing these lyrics needs {', '.join(missing)}, which "
-                                f"{'is' if len(missing) == 1 else 'are'} not installed.")
+            raise ApiError(400, trn("Romanizing these lyrics needs {packages}, which is not installed.",
+                                    "Romanizing these lyrics needs {packages}, which are not installed.",
+                                    len(missing), packages=", ".join(missing)))
         if han_default not in text.HAN_HINTS:
             han_default = "zh"
         return {"lyrics": text.romanize_lyrics(lyrics, key, han_default=han_default, keep_original=keep_original)}
@@ -747,13 +772,13 @@ class WebSession:
         with self.lock:
             meta = self._meta(index)
         if not meta.is_taggable and not (title or "").strip():
-            raise ApiError(400, "This track has no title or artist to search for; enter them above.")
+            raise ApiError(400, tr("This track has no title or artist to search for; enter them above."))
         custom = title is not None or artist is not None
         query_title = (title if title is not None else meta.title).strip()
         query_artist = (artist if artist is not None else meta.search_artist).strip()
         album = "" if custom else meta.album
         if not query_title:
-            raise ApiError(400, "Enter a title to search for.")
+            raise ApiError(400, tr("Enter a title to search for."))
         key = providers.SearchCache.key(query_title, query_artist, album, meta.duration)
         with self.lock:
             if refresh:
@@ -772,7 +797,7 @@ class WebSession:
     # writing
     def save(self, index: int, lyrics: str) -> dict:
         if not lyrics.strip():
-            raise ApiError(400, "The lyrics are empty - nothing to save.")
+            raise ApiError(400, tr("The lyrics are empty - nothing to save."))
         with self.lock:
             meta = self._meta(index)
             try:
@@ -801,18 +826,18 @@ class WebSession:
         with self.lock:
             meta = self._meta(index)
             if not meta.lyrics:
-                raise ApiError(400, "This track has no embedded lyrics to extract.")
+                raise ApiError(400, tr("This track has no embedded lyrics to extract."))
             steps = core.bulk("sidecars", [meta.path], self.base_dir, self.cache, core.backup_directory())
             step = next(s for s in steps if isinstance(s, core.Outcome))
             if step.result == "failed":
                 raise ApiError(500, step.message)
         name = tagging.sidecar_path(meta.path).name
         if step.result == "skipped":
-            message = f"{name} is already up to date."
+            message = tr("{file} is already up to date.", file=name)
         elif step.backed_up:
-            message = f"Wrote {name}; the previous one was backed up."
+            message = tr("Wrote {file}; the previous one was backed up.", file=name)
         else:
-            message = f"Wrote {name}."
+            message = tr("Wrote {file}.", file=name)
         return {"message": message, "track": self.track(index)}
 
     # importing a CD
@@ -831,15 +856,15 @@ class WebSession:
                 return {"url": self.importing.url}
             found = self.cdport()
             if found is None:
-                raise ApiError(404, "cdport is not installed.")
+                raise ApiError(404, tr("cdport is not installed."))
             if not self.page_url:
-                raise ApiError(409, "This page's address is not known.")
+                raise ApiError(409, tr("This page's address is not known."))
             run = Import([found, "--web", "--no-browser", "--return-url", self.page_url, "--return-name", "lyrembed"])
             self.importing = run
         url = run.wait_for_page(20.0)
         if not url:
-            last = "; ".join(run.lines[-3:]) or "no output"
-            raise ApiError(500, f"cdport did not open its page: {last}")
+            last = "; ".join(run.lines[-3:]) or tr("no output")
+            raise ApiError(500, tr("cdport did not open its page: {output}", output=last))
         return {"url": url}
 
     def import_away(self) -> bool:
@@ -868,7 +893,7 @@ class WebSession:
     def start_job(self, action: str, indices: list, overwrite: bool = False, dry_run: bool = False,
                   romanize: bool | None = None, delete_sidecars: bool = False) -> dict:
         if action not in JOB_LABELS:
-            raise ApiError(400, f"Unknown bulk action: {action}")
+            raise ApiError(400, tr("Unknown bulk action: {action}", action=action))
         if self.hub is not None:
             # Server mode: checked and started under the pages' lock, so two
             # pages can't start on one folder at the same moment.
@@ -882,13 +907,13 @@ class WebSession:
                    romanize: bool | None, delete_sidecars: bool) -> dict:
         with self.lock:
             if self.job is not None and self.job.running:
-                raise ApiError(409, "A bulk run is still going; stop it or wait for it to finish.")
+                raise ApiError(409, tr("A bulk run is still going; stop it or wait for it to finish."))
             try:
                 chosen = sorted({int(i) for i in indices})
             except (TypeError, ValueError) as exc:
-                raise ApiError(400, "Tracks must be given by number.") from exc
+                raise ApiError(400, tr("Tracks must be given by number.")) from exc
             if not chosen:
-                raise ApiError(400, "Choose at least one track.")
+                raise ApiError(400, tr("Choose at least one track."))
             for i in chosen:
                 self._meta(i)
             files = [self.files[i] for i in chosen]
@@ -906,7 +931,7 @@ class WebSession:
                 steps = core.bulk(action, files, self.base_dir, self.cache, backup_root, delete_sidecars=sidecars)
             job = Job(action, len(files), positions, backup_root, dry_run and action in DRY_RUN_JOBS)
             job.folder = self.base_dir
-            job.thread = threading.Thread(target=job.run, args=(steps,), name="lyrembed-bulk", daemon=True)
+            job.thread = threading.Thread(target=i18n.bound(job.run), args=(steps,), name="lyrembed-bulk", daemon=True)
             self.job = job
             job.thread.start()
             return job.view()
@@ -941,20 +966,21 @@ class WebSession:
         other files."""
         command = find_picard()
         if command is None:
-            raise ApiError(404, "MusicBrainz Picard isn't installed (neither the picard program nor its Flatpak).")
+            raise ApiError(404, tr(
+                "MusicBrainz Picard isn't installed (neither the picard program nor its Flatpak)."))
         with self.lock:
             try:
                 chosen = sorted({int(i) for i in indices})
             except (TypeError, ValueError) as exc:
-                raise ApiError(400, "Tracks must be given by number.") from exc
+                raise ApiError(400, tr("Tracks must be given by number.")) from exc
             if not chosen:
-                raise ApiError(400, "Choose at least one track.")
+                raise ApiError(400, tr("Choose at least one track."))
             files = [str(self._meta(i).path) for i in chosen]
         try:
             subprocess.Popen([*command, *files], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                              stderr=subprocess.DEVNULL, start_new_session=True)
         except OSError as exc:
-            raise ApiError(500, f"MusicBrainz Picard could not be started: {exc}") from exc
+            raise ApiError(500, tr("MusicBrainz Picard could not be started: {error}", error=exc)) from exc
         return {"ok": True, "count": len(files)}
 
     def stop_job(self) -> dict | None:
@@ -967,9 +993,9 @@ class WebSession:
         """Start the newly installed lyrembed in this one's place. Not while a
         bulk run goes on: closing would stop it after its current track."""
         if self.updates.view()["state"] != "installed":
-            raise ApiError(409, "No new lyrembed is installed yet.")
+            raise ApiError(409, tr("No new lyrembed is installed yet."))
         if self.job is not None and self.job.running:
-            raise ApiError(409, "A bulk run is still going; restart lyrembed when it is done.")
+            raise ApiError(409, tr("A bulk run is still going; restart lyrembed when it is done."))
         self.restart_requested = True
         return {"ok": True}
 
@@ -977,27 +1003,29 @@ class WebSession:
     @staticmethod
     def settings() -> dict:
         listed = {item for _, items in SETTING_GROUPS for item in items}
-        groups = [{"name": name, "settings": [_setting_json(s, k) for s, k in items]} for name, items in SETTING_GROUPS]
+        groups = [{"name": tr(name), "settings": [_setting_json(s, k) for s, k in items]} for name, items in SETTING_GROUPS]
         more = [(s, k) for s in ("settings", "api", "cleaning") for k in config.DEFAULT_CONFIG[s]
                 if (s, k) not in listed and (s, k) not in _HIDDEN_SETTINGS]
         if more:
-            groups.append({"name": "More", "settings": [_setting_json(s, k) for s, k in more]})
+            groups.append({"name": tr("More"), "settings": [_setting_json(s, k) for s, k in more]})
         return {"path": str(config.user_config_path()), "groups": groups}
 
     def save_settings(self, changes: list) -> dict:
         grouped: dict[str, dict] = {}
         for change in changes:
             if not isinstance(change, dict):
-                raise ApiError(400, "Each change needs a section, a key and a value.")
+                raise ApiError(400, tr("Each change needs a section, a key and a value."))
             section, key = str(change.get("section", "")), str(change.get("key", ""))
             if (section, key) in _HIDDEN_SETTINGS:
-                raise ApiError(400, f"'{section}.{key}' is not changed here.")
+                raise ApiError(400, tr("'{setting}' is not changed here.", setting=f"{section}.{key}"))
             grouped.setdefault(section, {})[key] = change.get("value")
         try:
             path = config.save_settings(grouped)
         except config.ConfigError as exc:
             raise ApiError(400, str(exc)) from exc
         self._settings_changed(rebuild_session="api" in grouped)
+        if "language" in grouped.get("settings", {}):
+            i18n.set_default(i18n.choose(grouped["settings"]["language"], i18n.environment()))
         return {"path": str(path), **WebSession.settings()}
 
     def _settings_changed(self, rebuild_session: bool = False) -> None:
@@ -1022,7 +1050,8 @@ class WebSession:
         for group in groups if isinstance(groups, list) else []:
             names = [str(n).strip() for n in group if str(n).strip()] if isinstance(group, list) else []
             if len(names) == 1:
-                raise ApiError(400, f"'{names[0]}' needs at least one other name to be an alias group.")
+                raise ApiError(400, tr("'{name}' needs at least one other name to be an alias group.",
+                                       name=names[0]))
             if names:
                 cleaned.append(names)
         try:
@@ -1075,7 +1104,7 @@ class Updates:
             if self._view["state"] in ("checking", "installing", "installed"):
                 return dict(self._view)
             self._view = {"state": "checking", "current": config.__version__, "quiet": quiet}
-        threading.Thread(target=self._check, args=(quiet,), name="lyrembed-update-check", daemon=True).start()
+        threading.Thread(target=i18n.bound(self._check), args=(quiet,), name="lyrembed-update-check", daemon=True).start()
         return self.view()
 
     def _check(self, quiet: bool) -> None:
@@ -1096,7 +1125,7 @@ class Updates:
         with self.lock:
             view, how = self._view, self._how
             if view["state"] not in ("available", "install-failed") or how is None or not how.argv:
-                raise ApiError(409, "There is no update lyrembed can install.")
+                raise ApiError(409, tr("There is no update lyrembed can install."))
             # A second try forgets the first one's failure.
             view = {k: v for k, v in view.items() if k not in ("message", "code", "log")}
             self._view = {**view, "state": "installing"}
@@ -1107,9 +1136,9 @@ class Updates:
             if code == 0:
                 self._set(**{**view, "state": "installed"})
             else:
-                self._set(**{**view, "state": "install-failed", "message": tail or f"pipx ended with code {code}",
+                self._set(**{**view, "state": "install-failed", "message": tail or tr("pipx ended with code {code}", code=code),
                              "code": code, "log": str(log_file)})
-        threading.Thread(target=run, name="lyrembed-update", daemon=True).start()
+        threading.Thread(target=i18n.bound(run), name="lyrembed-update", daemon=True).start()
         return self.view()
 
 
@@ -1236,10 +1265,12 @@ class Pages:
                 job = session.job
                 if session is not owner and job is not None and job.running and job.folder is not None \
                         and _overlap(job.folder, folder):
-                    return f"A bulk run on another page is working on {job.folder}; wait for it to finish."
+                    return tr("A bulk run on another page is working on {folder}; wait for it to finish.",
+                              folder=job.folder)
             for run in self.runs.values():
                 if run.job.running and _overlap(run.folder, folder):
-                    return f"Run {run.id} ({run.program}) is working on {run.folder}; wait for it to finish."
+                    return tr("Run {run} ({program}) is working on {folder}; wait for it to finish.",
+                              run=run.id, program=run.program, folder=run.folder)
         return ""
 
     def start_run(self, kind: str, folder: Path, program: str, romanize: bool | None, overwrite: bool,
@@ -1263,7 +1294,7 @@ class Pages:
             job.folder = folder
             run = ApiRun(self._new_id(self.runs), kind, folder, job, program)
             self.runs[run.id] = run
-            job.thread = threading.Thread(target=job.run, args=(steps,), name="lyrembed-api-run", daemon=True)
+            job.thread = threading.Thread(target=i18n.bound(job.run), args=(steps,), name="lyrembed-api-run", daemon=True)
             job.thread.start()
         return run
 
@@ -1341,13 +1372,24 @@ _DESKTOP_ONLY = {"/api/quit", "/api/update", "/api/update/check", "/api/update/i
                  "/api/update/restart", "/api/picard", "/api/import"}
 # What the login page needs before anyone has logged in (server mode, own password).
 # icon.svg: the program's full icon, as on the status pages (and the app menu).
-_LOGIN_FILES = {"login.html", "login.js", "base.css", "style.css", "logo.svg", "icon.svg"}
+_LOGIN_FILES = {"login.html", "login.js", "i18n.js", "base.css", "style.css", "logo.svg", "icon.svg"}
 _AUDIO_ROUTE = re.compile(r"^/api/tracks/(\d+)/audio$")
 _COVER_ROUTE = re.compile(r"^/api/tracks/(\d+)/cover$")
 _PAGE_ROUTE = re.compile(r"^/p/([A-Za-z0-9_-]{6,32})(/.*)$")
 _API_PATH = re.compile(r"^(?:/p/[A-Za-z0-9_-]+)?/api/")
 _V1_PAGE = re.compile(r"^/api/v1/pages/([A-Za-z0-9_-]+)(/stop)?$")
 _V1_RUN = re.compile(r"^/api/v1/runs/([A-Za-z0-9_-]+)(/stop)?$")
+
+
+_IN_HTML = re.compile(r"\{\{(.+?)\}\}")
+
+
+def _translated(page: str) -> str:
+    """An HTML file of static/ in the request's language: {{texts}} in it
+    are translated, @catalogue@ is what the page's own code translates with."""
+    page = _IN_HTML.sub(lambda match: html.escape(tr(match.group(1))), page)
+    return page.replace("@language@", i18n.language().replace("_", "-")).replace(
+        "@catalogue@", i18n.page_catalogue(i18n.language()))
 
 
 class _Server(ThreadingHTTPServer):
@@ -1424,8 +1466,8 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _refusal(self) -> ApiError:
         if self.server.mode is None:
-            return ApiError(403, "Open lyrembed through the address it printed in the terminal.")
-        return ApiError(403, "Log in first.")
+            return ApiError(403, tr("Open lyrembed through the address it printed in the terminal."))
+        return ApiError(403, tr("Log in first."))
 
     def _check_origin(self) -> None:
         host = self.headers.get("Host", "")
@@ -1474,17 +1516,31 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(status, message.encode("utf-8"), "text/plain; charset=utf-8")
 
     # routing
+    def _language(self) -> str:
+        """The language this request is answered in. On this computer the
+        system's, and the browser's where that says nothing (Windows); in
+        server mode the browser's, as the system there is the server's. A
+        program's API answers are English unless it asks for another."""
+        browser = i18n.accepted(self.headers.get("Accept-Language", ""))
+        if self.server.mode is None:
+            return i18n.choose(config.get("settings", "language"), i18n.environment(), browser)
+        if self.path.startswith("/api/v1/"):
+            return i18n.choose(i18n.SYSTEM, browser)
+        return i18n.choose(config.get("settings", "language"), browser, i18n.environment())
+
     def _dispatch(self, method: str) -> None:
+        i18n.use(self._language())
         try:
             if not self._host_ok():
                 if self.server.mode is not None:
-                    raise ApiError(400, "lyrembed doesn't answer to this address: open it at one it printed "
-                                        "at the start (the names given with --allow-host, or localhost).")
+                    raise ApiError(400, tr(
+                        "lyrembed doesn't answer to this address: open it at one it printed "
+                        "at the start (the names given with --allow-host, or localhost)."))
                 raise ApiError(400, "Unexpected host.")
             mode = self.server.mode
             if mode is not None and mode.proxy_key and not mode.proxied(self.headers.get(servermode.PROXY_HEADER)):
                 # Every request, the static files too: nothing is served around the proxy.
-                raise ApiError(403, "Open lyrembed through the home network's login.")
+                raise ApiError(403, tr("Open lyrembed through the home network's login."))
             url = urlsplit(self.path)
             if mode is not None and url.path.startswith("/api/v1/"):
                 # Programs: their key, no cookie, no Origin (they send none).
@@ -1524,9 +1580,9 @@ class _Handler(BaseHTTPRequestHandler):
                         self._static("index.html")
                     return
                 if session is None:
-                    raise ApiError(404, "This page has ended; open lyrembed again.")
+                    raise ApiError(404, tr("This page has ended; open lyrembed again."))
                 if path in _DESKTOP_ONLY and not (path == "/api/quit" and session.return_url):
-                    raise ApiError(404, "Not available when lyrembed runs as a server.")
+                    raise ApiError(404, tr("Not available when lyrembed runs as a server."))
             if not path.startswith("/api/"):
                 raise ApiError(404, "Not found.")
             audio = _AUDIO_ROUTE.match(path) if method == "GET" else None
@@ -1566,7 +1622,7 @@ class _Handler(BaseHTTPRequestHandler):
                 self._send_text(exc.status, exc.message)
         except Exception as exc:  # a bug must not kill the server thread silently
             log.exception("web request failed: %s %s", method, self.path)
-            self._send_json(500, {"error": f"Internal error: {exc}"})
+            self._send_json(500, {"error": tr("Internal error: {error}", error=exc)})
 
     def _login(self, body: dict) -> None:
         logins = self.server.logins
@@ -1574,11 +1630,12 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             token = logins.attempt(self.client_address[0], str(body.get("password", "")))
         except servermode.TooManyTries as exc:
-            self._send(429, json.dumps({"error": str(exc)}).encode(), "application/json; charset=utf-8",
+            message = tr("Too many wrong passwords; try again in {seconds} s.", seconds=f"{exc.seconds:.0f}")
+            self._send(429, json.dumps({"error": message}).encode(), "application/json; charset=utf-8",
                        {"Retry-After": str(max(1, int(exc.seconds + 0.999)))})
             return
         if token is None:
-            raise ApiError(403, "That isn't the password.")
+            raise ApiError(403, tr("That isn't the password."))
         self._send(200, b'{"ok": true}', "application/json; charset=utf-8", {
             "Set-Cookie": f"{cookie_name(self.server.port)}={token}{self.server.mode.cookie_flags()}"})
 
@@ -1712,7 +1769,7 @@ class _Handler(BaseHTTPRequestHandler):
             })
             return
         if not self._authorized():
-            raise ApiError(403, "Open lyrembed through the address it printed in the terminal.")
+            raise ApiError(403, tr("Open lyrembed through the address it printed in the terminal."))
         self._static("index.html")
 
     def _static(self, name: str) -> None:
@@ -1722,8 +1779,11 @@ class _Handler(BaseHTTPRequestHandler):
         content_type = _CONTENT_TYPES.get(target.suffix)
         if content_type is None:
             raise ApiError(404, "Not found.")
-        headers = {"Content-Security-Policy": _CSP} if target.suffix == ".html" else None
-        self._send(200, target.read_bytes(), content_type, headers)
+        if target.suffix == ".html":
+            body = _translated(target.read_text(encoding="utf-8")).encode("utf-8")
+            self._send(200, body, content_type, {"Content-Security-Policy": _CSP})
+            return
+        self._send(200, target.read_bytes(), content_type)
 
     def _audio(self, session: WebSession, index: int) -> None:
         """Serve a track with byte ranges: without them a browser cannot seek."""
@@ -1731,7 +1791,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             size = path.stat().st_size
         except OSError as exc:
-            raise ApiError(404, f"'{path.name}' cannot be read: {exc.strerror}") from exc
+            raise ApiError(404, tr("'{file}' cannot be read: {error}", file=path.name, error=exc.strerror)) from exc
         start, end, status = 0, size - 1, 200
         wanted = self.headers.get("Range")
         if wanted:
@@ -1845,7 +1905,7 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 # The page's address, the first line serve prints: read by cdport and by
-# dbus_service, keep the wording.
+# dbus_service, keep the wording and never translate it.
 RUNNING_LINE = "lyrembed is running at {url}"
 
 
@@ -1863,12 +1923,12 @@ def serve_network(mode: servermode.ServerMode, start: Path | None = None) -> int
         # names it answers are (localhost last, it only works on this computer).
         names = mode.addresses()
         ui.info(RUNNING_LINE.format(url=f"{mode.scheme}://{names[0]}/"))
-        login = ("the reverse proxy's login (its key on every request)" if mode.login == "proxy"
-                 else "lyrembed's own password")
-        ui.info(f"Server mode, behind {login}. Open it at: {', '.join(f'{mode.scheme}://{h}/' for h in names)}")
-        ui.info(f"It shows {mode.root} and nothing outside it. Stop with Ctrl+C.")
+        ui.info(tr("Server mode, behind the reverse proxy's login (its key on every request).") if mode.login == "proxy"
+                else tr("Server mode, behind lyrembed's own password."))
+        ui.info(tr("Open it at: {addresses}", addresses=", ".join(f"{mode.scheme}://{h}/" for h in names)))
+        ui.info(tr("It shows {folder} and nothing outside it. Stop with Ctrl+C.", folder=mode.root))
         if mode.api_keys is not None:
-            ui.info(f"The network API (/api/v1/) takes the program keys in {mode.api_keys.path}.")
+            ui.info(tr("The network API (/api/v1/) takes the program keys in {file}.", file=mode.api_keys.path))
         sys.stdout.flush()
         ticks = 0
         while not server.stop.wait(1.0):
@@ -1880,7 +1940,7 @@ def serve_network(mode: servermode.ServerMode, start: Path | None = None) -> int
             running = any(s.job is not None and s.job.running for s in server.pages.pages.values()) or \
                 any(r.job.running for r in server.pages.runs.values())
         if running:
-            ui.info("Finishing the current track of the bulk runs...")
+            ui.info(tr("Finishing the current track of the bulk runs…"))
         server.shutdown()
         server.server_close()
         server.pages.close()
@@ -1907,7 +1967,8 @@ def serve(session: WebSession, open_browser: bool = True, port: int = 0, token: 
     except OSError as exc:
         if not restarted:
             raise
-        ui.warn(f"The page's port {port} is no longer free ({exc.strerror or exc}); it has a new address.")
+        ui.warn(tr("The page's port {port} is no longer free ({error}); it has a new address.",
+                   port=port, error=exc.strerror or exc))
         token = secrets.token_urlsafe(24)
         server = _Server(session, token, 0)
         open_browser = True
@@ -1922,28 +1983,29 @@ def serve(session: WebSession, open_browser: bool = True, port: int = 0, token: 
         ui.info(RUNNING_LINE.format(url=url))
         opened = open_browser and container.open_url(url)
         if session.return_url:
-            ui.info(f"Its Done button ends lyrembed and goes back to {session.return_name or 'the previous page'}.")
+            ui.info(tr("Its Done button ends lyrembed and goes back to {name}.", name=session.return_name)
+                    if session.return_name else tr("Its Done button ends lyrembed and goes back to the previous page."))
         else:
             if restarted and not open_browser:
-                ui.info("The page that was open reloads by itself.")
+                ui.info(tr("The page that was open reloads by itself."))
             elif not opened:
-                ui.info("Open that address in your browser.")
-            ui.info("Quit on the page, or press Ctrl+C here.")
+                ui.info(tr("Open that address in your browser."))
+            ui.info(tr("Quit on the page, or press Ctrl+C here."))
         # Whoever started lyrembed may be reading the address from a pipe.
         sys.stdout.flush()
         if wants_update_check(session):
             session.updates.check(quiet=True)
         while not server.stop.wait(1.0):
             if server.page_gone() and not session.import_away():
-                ui.info("The page was closed - stopping.")
+                ui.info(tr("The page was closed - stopping."))
                 break
             if unvisited and server.last_contact is None and time.monotonic() - began > unvisited:
-                ui.info(f"Nobody opened the page in {unvisited:.0f} s - stopping.")
+                ui.info(tr("Nobody opened the page in {seconds} s - stopping.", seconds=f"{unvisited:.0f}"))
                 break
         if session.restart_requested:
             session.restart_to = (server.port, token)
         if session.job is not None and session.job.running:
-            ui.info("Finishing the current track of the bulk run...")
+            ui.info(tr("Finishing the current track of the bulk run…"))
     finally:
         server.shutdown()
         server.server_close()

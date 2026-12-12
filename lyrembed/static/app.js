@@ -2,6 +2,7 @@
 // (lyrembed/web.py), and every change to a file is a request to it.
 import { html, render, useState, useEffect, useRef, useCallback, useMemo } from '/static/vendor/preact-htm.js';
 import { Icon } from '/static/icons.js';
+import { language, listed, tr, trn } from '/static/i18n.js';
 import { parse, currentLines, applyShift, stampLine, formatStamp, playTime, nearestTime } from '/static/lrc.js';
 
 // Server mode gives each page an address of its own (/p/<id>/) with its own
@@ -21,7 +22,7 @@ async function api(path, body, signal) {
     response = await fetch(API + path, options);
   } catch (err) {
     if (err.name === 'AbortError') throw err;
-    throw new Error('lyrembed is not responding. Is it still running?');
+    throw new Error(tr('lyrembed is not responding. Is it still running?'));
   }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || `${response.status} ${response.statusText}`);
@@ -31,20 +32,23 @@ async function api(path, body, signal) {
 const fmtLength = (s) => (s ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : '');
 const fmtClock = (s) => `${Math.floor((s || 0) / 60)}:${String(Math.floor((s || 0) % 60)).padStart(2, '0')}`;
 const STATUS = {
-  none: ['No lyrics', 'NONE'],
-  sync: ['Synced', 'SYNC'],
-  plain: ['Plain', 'PLAIN'],
-  incomplete: ['Tags incomplete', 'TAGS'],
-  unreadable: ['Unreadable', 'ERROR'],
+  none: [tr('No lyrics'), tr('NONE')],
+  sync: [tr('Synced'), tr('SYNC')],
+  plain: [tr('Plain'), tr('PLAIN')],
+  incomplete: [tr('Tags incomplete'), tr('TAGS')],
+  unreadable: [tr('Unreadable'), tr('ERROR')],
 };
-const SCRIPTS = { latin: 'LATIN', original: 'ORIG', mixed: 'MIXED' };
+const SCRIPTS = { latin: tr('LATIN'), original: tr('ORIG'), mixed: tr('MIXED') };
 // The way through a folder, in the header: view, name, icon.
-const FLOW = [['folder', 'Folder', 'folder'], ['library', 'Tracks', 'list'], ['track', 'Lyrics', 'lyrics'], ['edit', 'Edit', 'pencil']];
+const FLOW = [['folder', tr('Folder'), 'folder'], ['library', tr('Tracks'), 'list'], ['track', tr('Lyrics'), 'lyrics'],
+  ['edit', tr('Edit'), 'pencil']];
+// Set before the page reloads in another language, to come back to Settings.
+const LANGUAGE_CHANGED = 'lyrembed-language-changed';
 
 function lengthLabel(c) {
-  if (c.diff !== null) return c.diff ? `±${c.diff} s` : 'length OK';
+  if (c.diff !== null) return c.diff ? `±${c.diff} s` : tr('length OK');
   if (c.duration) return fmtLength(c.duration);
-  return 'length unknown';
+  return tr('length unknown');
 }
 
 function StatusBadge({ status, short }) {
@@ -53,7 +57,7 @@ function StatusBadge({ status, short }) {
 }
 
 function ScriptBadge({ script }) {
-  return script ? html`<span class="badge b-script" title=${script === 'mixed' ? 'Several Asian scripts: romanize with “Mixed scripts”' : ''}>${SCRIPTS[script]}</span>` : null;
+  return script ? html`<span class="badge b-script" title=${script === 'mixed' ? tr('Several Asian scripts: romanize with “Mixed scripts”') : ''}>${SCRIPTS[script]}</span>` : null;
 }
 
 // The track's cover; ?v= changes with the cover, so the browser may keep it.
@@ -70,9 +74,17 @@ function PlayIcon({ playing, size = 16 }) {
 }
 
 // --- app ----------------------------------------------------------------------
+function takeLanguageChanged() {
+  try {
+    const changed = sessionStorage.getItem(LANGUAGE_CHANGED);
+    sessionStorage.removeItem(LANGUAGE_CHANGED);
+    return !!changed;
+  } catch { return false; }
+}
+
 function App() {
   const [library, setLibrary] = useState(null);
-  const [view, setView] = useState({ name: 'library' });
+  const [view, setView] = useState(() => ({ name: takeLanguageChanged() ? 'settings' : 'library' }));
   const [picker, setPicker] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [stopped, setStopped] = useState(false);
@@ -102,7 +114,7 @@ function App() {
       .then((lib) => {
         setLibrary(lib);
         if (first) setRomanizeOnSave(lib.autoRomanize);
-        if (lib.imported) notify(`Imported ${lib.imported}: here it is.`);
+        if (lib.imported) notify(tr('Imported {album}: here it is.', { album: lib.imported }));
         if (!lib.folder && !lib.importing) setPicker(true);
         if (lib.importing) setTimeout(() => loadLibrary(false), 1000);
       })
@@ -126,7 +138,7 @@ function App() {
   }, []);
 
   const leaveOk = () => {
-    if (dirty.current && !confirm('Discard your unsaved changes?')) return false;
+    if (dirty.current && !confirm(tr('Discard your unsaved changes?'))) return false;
     dirty.current = false;
     return true;
   };
@@ -155,7 +167,7 @@ function App() {
 
   const nextTrack = (index) => {
     if (index + 1 < library.tracks.length) setView({ name: 'track', index: index + 1 });
-    else { notify('That was the last track.', 'info'); setView({ name: 'library' }); }
+    else { notify(tr('That was the last track.'), 'info'); setView({ name: 'library' }); }
   };
 
   // While a run goes, ask for its new rows; when it ends, the list changed.
@@ -190,7 +202,7 @@ function App() {
     // The track page knows why (ALAC without ffmpeg, say).
     api(`/tracks/${index}`)
       .then((t) => setPreview((p) => (p && p.index === index
-        ? { ...p, playing: false, error: t.playback.note || 'The browser could not play this file.' } : p)))
+        ? { ...p, playing: false, error: t.playback.note || tr('The browser could not play this file.') } : p)))
       .catch(() => {});
   };
   // The editor has its own player; the preview's bar closes rather than
@@ -206,7 +218,7 @@ function App() {
     setPicker(false);
     setPreview(null);
     setView({ name: 'library' });
-    notify(`Opened ${lib.name}: ${lib.tracks.length} tracks.`, 'info');
+    notify(trn('Opened {folder}: {n} track.', 'Opened {folder}: {n} tracks.', lib.tracks.length, { folder: lib.name }), 'info');
   };
 
   // A newer lyrembed (/api/update): looked for at every start or
@@ -229,8 +241,8 @@ function App() {
     // A check asked for in Settings always answers; the one at the start
     // only mentions a newer version.
     if (!update || !before || before.state !== 'checking' || update.quiet) return;
-    if (update.state === 'current') notify(`lyrembed ${update.current} is the newest version.`, 'info');
-    if (update.state === 'failed') notify(`Couldn't look for a newer lyrembed: ${update.message}`, 'error');
+    if (update.state === 'current') notify(tr('lyrembed {version} is the newest version.', { version: update.current }), 'info');
+    if (update.state === 'failed') notify(tr("Couldn't look for a newer lyrembed: {error}", { error: update.message }), 'error');
   }, [update]);
   const checkUpdates = () => api('/update/check', {}).then((u) => { setHiddenUpdate(''); setUpdate(u); })
     .catch((err) => notify(err.message, 'error'));
@@ -274,7 +286,7 @@ function App() {
   };
 
   const quit = async () => {
-    if (job && job.running && !confirm('A bulk run is still going. Stop it after the current track?')) return;
+    if (job && job.running && !confirm(tr('A bulk run is still going. Stop it after the current track?'))) return;
     if (!leaveOk()) return;
     await api('/quit', {}).catch(() => {});
     // Opened by another program's page: the tab goes back there.
@@ -319,7 +331,7 @@ function App() {
       onBack=${() => go({ name: 'track', index: view.index })}
       onNext=${() => nextTrack(view.index)}
       onSave=${async (lyrics, next) => {
-        if (!(await save(view.index, lyrics, 'Lyrics saved.'))) return;
+        if (!(await save(view.index, lyrics, tr('Lyrics saved.')))) return;
         dirty.current = false;
         if (next) nextTrack(view.index); else setView({ name: 'track', index: view.index });
       }} />`;
@@ -338,10 +350,10 @@ function App() {
 
   return html`
     <header class="topbar">
-      <div><button class="brand" onClick=${() => go({ name: 'library' })} title="Back to the track list">
+      <div><button class="brand" onClick=${() => go({ name: 'library' })} title=${tr('Back to the track list')}>
         <img src="/static/logo.svg" alt="" width="28" height="28" /><span class="brand-name">lyrembed</span>
       </button></div>
-      <ol class="steps" aria-label="Workflow">
+      <ol class="steps" aria-label=${tr('Workflow')}>
         ${FLOW.map(([name, label, icon], i) => {
           const state = i === place ? 'now' : i < reached ? 'done' : '';
           return html`<li class=${'step ' + state} key=${name}>
@@ -352,17 +364,17 @@ function App() {
         })}
       </ol>
       <div class="topbar-end">
-        ${library && library.cdport && html`<button class="btn btn-flat" disabled=${importing} onClick=${importCd} title="Import a CD">
-          <${Icon} name="disc" /><span class="btn-text">${importing ? 'Starting cdport…' : library.importing ? 'Back to the import' : 'Import a CD'}</span></button>`}
-        <button class=${'btn btn-flat' + (view.name === 'bulk' && !picker ? ' btn-on' : '')} disabled=${!folderOpen} title="Bulk actions"
-          onClick=${() => go({ name: 'bulk' })}><${Icon} name="layers" /><span class="btn-text">Bulk actions${job && job.running ? ' ●' : ''}</span></button>
-        <button class=${'btn btn-flat btn-icon' + (view.name === 'settings' && !picker ? ' btn-on' : '')} title="Settings" aria-label="Settings"
+        ${library && library.cdport && html`<button class="btn btn-flat" disabled=${importing} onClick=${importCd} title=${tr('Import a CD')}>
+          <${Icon} name="disc" /><span class="btn-text">${importing ? tr('Starting cdport…') : library.importing ? tr('Back to the import') : tr('Import a CD')}</span></button>`}
+        <button class=${'btn btn-flat' + (view.name === 'bulk' && !picker ? ' btn-on' : '')} disabled=${!folderOpen} title=${tr('Bulk actions')}
+          onClick=${() => go({ name: 'bulk' })}><${Icon} name="layers" /><span class="btn-text">${tr('Bulk actions')}${job && job.running ? ' ●' : ''}</span></button>
+        <button class=${'btn btn-flat btn-icon' + (view.name === 'settings' && !picker ? ' btn-on' : '')} title=${tr('Settings')} aria-label=${tr('Settings')}
           onClick=${() => go({ name: 'settings' })}><${Icon} name="settings" /></button>
         ${library && library.returnUrl
-          ? html`<button class="btn btn-primary" onClick=${quit}><span class="btn-text">Done – back to ${library.returnName}</span></button>`
+          ? html`<button class="btn btn-primary" onClick=${quit}><span class="btn-text">${doneLabel(library)}</span></button>`
           : library && library.server
-            ? library.server.logout && html`<button class="btn btn-flat" onClick=${logout} title="Log out of lyrembed"><${Icon} name="power" /><span class="btn-text">Log Out</span></button>`
-            : html`<button class="btn btn-flat" onClick=${quit} title="Quit lyrembed"><${Icon} name="power" /><span class="btn-text">Quit</span></button>`}
+            ? library.server.logout && html`<button class="btn btn-flat" onClick=${logout} title=${tr('Log out of lyrembed')}><${Icon} name="power" /><span class="btn-text">${tr('Log Out')}</span></button>`
+            : html`<button class="btn btn-flat" onClick=${quit} title=${tr('Quit lyrembed')}><${Icon} name="power" /><span class="btn-text">${tr('Quit')}</span></button>`}
       </div>
     </header>
     <main class=${[width, preview ? 'with-player' : ''].filter(Boolean).join(' ')}>
@@ -371,7 +383,11 @@ function App() {
         update=${update} restarting=${restarting} jobRunning=${!!(job && job.running)}
         onInstall=${installUpdate} onRestart=${restart} onHide=${hideUpdate} />`}
       ${library && library.returnUrl && view.name === 'library' && html`<p class="note note-info" style=${{ marginBottom: '20px' }}>
-        ${library.returnName} opened this album here. When you're done, <b>Done – back to ${library.returnName}</b> takes you back.</p>`}
+        ${library.returnName
+          ? tr("{name} opened this album here. When you're done, {button} takes you back.",
+            { name: library.returnName, button: html`<b>${doneLabel(library)}</b>` })
+          : tr("Another page opened this album here. When you're done, {button} takes you back.",
+            { button: html`<b>${doneLabel(library)}</b>` })}</p>`}
       ${body}
     </main>
     ${preview && library && library.tracks[preview.index] && html`<${MiniPlayer} track=${library.tracks[preview.index]}
@@ -383,56 +399,65 @@ function App() {
     <div class=${'toasts' + (preview ? ' above-player' : '')} aria-live="polite">
       ${toasts.map((t) => html`<div class=${'toast toast-' + t.kind} key=${t.id}>
         <span>${t.message}</span>
-        <button aria-label="Dismiss" onClick=${() => setToasts((list) => list.filter((x) => x.id !== t.id))}>×</button>
+        <button aria-label=${tr('Dismiss')} onClick=${() => setToasts((list) => list.filter((x) => x.id !== t.id))}>×</button>
       </div>`)}
     </div>
     <div class="overlay" hidden=${!stopped}><div class="card status">
       <img class="status-icon" src="/static/icon.svg" alt="" />
-      <h1>lyrembed has stopped</h1>
-      <p class="muted">You can close this tab. Start lyrembed again to continue.</p>
+      <h1>${tr('lyrembed has stopped')}</h1>
+      <p class="muted">${tr('You can close this tab. Start lyrembed again to continue.')}</p>
     </div></div>
   `;
+}
+
+// The button that leads back to the page that opened lyrembed.
+function doneLabel(library) {
+  return library.returnName ? tr('Done – back to {name}', { name: library.returnName }) : tr('Done – back to the previous page');
 }
 
 // --- a newer lyrembed -------------------------------------------------------------
 function UpdateNote({ update, restarting, jobRunning, onInstall, onRestart, onHide }) {
   const style = { marginBottom: '20px' };
   if (restarting === 'waiting') {
-    return html`<p class="note note-info" style=${style}>Starting lyrembed ${update.version}… this page reloads once it answers.</p>`;
+    return html`<p class="note note-info" style=${style}>${tr('Starting lyrembed {version}… this page reloads once it answers.', { version: update.version })}</p>`;
   }
   if (restarting === 'lost') {
-    return html`<p class="note note-error" style=${style}>The new lyrembed did not answer on this address. Start lyrembed
-      again (in a terminal or from the app menu); it opens a new page.</p>`;
+    return html`<p class="note note-error" style=${style}>${tr('The new lyrembed did not answer on this address. '
+      + 'Start lyrembed again (in a terminal or from the app menu); it opens a new page.')}</p>`;
   }
   const v = update.version;
-  const notes = html`<a href=${update.notes} target="_blank" rel="noopener noreferrer">What's new <${Icon} name="link" size=${13} /></a>`;
+  const notes = html`<a href=${update.notes} target="_blank" rel="noopener noreferrer">${tr("What's new")} <${Icon} name="link" size=${13} /></a>`;
   if (update.state === 'installing') {
-    return html`<p class="note note-info" style=${style}>Updating to lyrembed ${v}: pipx downloads and installs it, which takes
-      a minute or two. You can go on working meanwhile.</p>`;
+    return html`<p class="note note-info" style=${style}>${tr('Updating to lyrembed {version}: pipx downloads and installs it, '
+      + 'which takes a minute or two. You can go on working meanwhile.', { version: v })}</p>`;
   }
   if (update.state === 'installed') {
     return html`<div class="note note-success stack-tight" style=${style}>
-      <span><b>lyrembed ${v} is installed.</b> Until it restarts, this page runs ${update.current}.</span>
-      <div class="row-wrap"><button class="btn btn-small btn-primary" disabled=${jobRunning} onClick=${onRestart}>Restart lyrembed</button>
-        ${jobRunning && html`<span class="small">After the bulk run.</span>`}</div></div>`;
+      <span><b>${tr('lyrembed {version} is installed.', { version: v })}</b> ${tr('Until it restarts, this page runs {version}.',
+        { version: update.current })}</span>
+      <div class="row-wrap"><button class="btn btn-small btn-primary" disabled=${jobRunning} onClick=${onRestart}>${tr('Restart lyrembed')}</button>
+        ${jobRunning && html`<span class="small">${tr('After the bulk run.')}</span>`}</div></div>`;
   }
   if (update.state === 'install-failed') {
     return html`<div class="note note-error stack-tight" style=${style}>
-      <span><b>The update to lyrembed ${v} didn't work</b> (pipx ended with code ${update.code}). Everything pipx said is in
-        <span class="mono">${update.log}</span>. To try it in a terminal: <span class="mono">${update.command}</span></span>
+      <span><b>${tr("The update to lyrembed {version} didn't work (pipx ended with code {code}).", { version: v, code: update.code })}</b>
+        ${' '}${tr('Everything pipx said is in {file}. To try it in a terminal: {command}', {
+          file: html`<span class="mono">${update.log}</span>`, command: html`<span class="mono">${update.command}</span>` })}</span>
       <pre class="mono small" style=${{ whiteSpace: 'pre-wrap', margin: 0 }}>${update.message}</pre>
-      <div class="row-wrap"><button class="btn btn-small" onClick=${onInstall}>Try again</button>
-        <button class="btn btn-small" onClick=${onHide}>Not now</button></div></div>`;
+      <div class="row-wrap"><button class="btn btn-small" onClick=${onInstall}>${tr('Try again')}</button>
+        <button class="btn btn-small" onClick=${onHide}>${tr('Not now')}</button></div></div>`;
   }
   if (update.state !== 'available') return null;
   return html`<div class="note note-info stack-tight" style=${style}>
-    <span><b>lyrembed ${v} is available</b> (this is ${update.current}). ${notes}</span>
+    <span><b>${tr('lyrembed {version} is available.', { version: v })}</b> ${tr('This is {version}.', { version: update.current })} ${notes}</span>
     ${update.canInstall
-      ? html`<span class="small">Update runs <span class="mono">${update.command}</span>, then lyrembed starts again.</span>`
-      : html`<span class="small">Update it with <span class="mono">${update.command}</span> in a terminal, then start lyrembed again.</span>`}
+      ? html`<span class="small">${tr('Update runs {command}, then lyrembed starts again.',
+        { command: html`<span class="mono">${update.command}</span>` })}</span>`
+      : html`<span class="small">${tr('Update it with {command} in a terminal, then start lyrembed again.',
+        { command: html`<span class="mono">${update.command}</span>` })}</span>`}
     <div class="row-wrap">
-      ${update.canInstall && html`<button class="btn btn-small btn-primary" onClick=${onInstall}>Update</button>`}
-      <button class="btn btn-small" onClick=${onHide}>Not now</button></div></div>`;
+      ${update.canInstall && html`<button class="btn btn-small btn-primary" onClick=${onInstall}>${tr('Update')}</button>`}
+      <button class="btn btn-small" onClick=${onHide}>${tr('Not now')}</button></div></div>`;
 }
 
 // --- folders --------------------------------------------------------------------
@@ -462,33 +487,34 @@ function FolderPicker({ library, onOpened, onCancel }) {
   return html`<div class="stack">
     <div class="status">
       <img class="status-icon" src="/static/icon.svg" alt="" />
-      <h1>Open a music folder</h1>
+      <h1>${tr('Open a music folder')}</h1>
     </div>
     <section class="card pad stack">
     ${error && html`<p class="note note-warn" style=${{ whiteSpace: 'pre-line' }}>${error}</p>`}
     <form class="row-wrap" onSubmit=${(e) => { e.preventDefault(); load(path); }}>
-      <label class="sr" for="folder-path">Folder</label>
+      <label class="sr" for="folder-path">${tr('Folder')}</label>
       <input id="folder-path" type="text" class="mono" value=${path} onInput=${(e) => setPath(e.target.value)}
         style=${{ flex: '1 1 320px', minWidth: 0 }} />
-      <button class="btn" type="submit"><${Icon} name="search" /> Show</button>
-      <button class="btn btn-primary" type="button" disabled=${busy} onClick=${() => open(path)}><${Icon} name="folder" /> Open this folder</button>
-      ${onCancel && html`<button class="btn" type="button" onClick=${onCancel}>Cancel</button>`}
+      <button class="btn" type="submit"><${Icon} name="search" /> ${tr('Show')}</button>
+      <button class="btn btn-primary" type="button" disabled=${busy} onClick=${() => open(path)}><${Icon} name="folder" /> ${tr('Open this folder')}</button>
+      ${onCancel && html`<button class="btn" type="button" onClick=${onCancel}>${tr('Cancel')}</button>`}
     </form>
     ${listing && html`<div class="stack-tight">
       <div class="row-wrap">
-        <button class="btn btn-small" disabled=${!listing.parent} onClick=${() => load(listing.parent)}><${Icon} name="up" /> Up</button>
-        <button class="btn btn-small" onClick=${() => load(listing.home)}><${Icon} name="home" /> Home</button>
+        <button class="btn btn-small" disabled=${!listing.parent} onClick=${() => load(listing.parent)}><${Icon} name="up" /> ${tr('Up')}</button>
+        <button class="btn btn-small" onClick=${() => load(listing.home)}><${Icon} name="home" /> ${tr('Home')}</button>
         <span class="muted small">${listing.musicFiles
-          ? `${listing.musicFiles} music file${listing.musicFiles === 1 ? '' : 's'} directly in this folder`
-          : 'No music files directly in this folder'}</span>
+          ? trn('{n} music file directly in this folder', '{n} music files directly in this folder', listing.musicFiles)
+          : tr('No music files directly in this folder')}</span>
       </div>
       <div class="folders">
         ${listing.dirs.map((d) => html`<button class="list-row" key=${d.path} onClick=${() => load(d.path)}
           onDblClick=${() => open(d.path)}><${Icon} name="folder" /> ${d.name}</button>`)}
-        ${!listing.dirs.length && html`<p class="muted small" style=${{ padding: '8px 14px' }}>No subfolders.</p>`}
-        ${listing.truncated && html`<p class="muted small" style=${{ padding: '8px 14px' }}>Only the first 500 folders are listed.</p>`}
+        ${!listing.dirs.length && html`<p class="muted small" style=${{ padding: '8px 14px' }}>${tr('No subfolders.')}</p>`}
+        ${listing.truncated && html`<p class="muted small" style=${{ padding: '8px 14px' }}>${tr('Only the first 500 folders are listed.')}</p>`}
       </div>
-      <p class="muted small">Click a folder to look inside, double-click to open it. Subfolders such as CD 1 and CD 2 are included when you open their album.</p>
+      <p class="muted small">${tr('Click a folder to look inside, double-click to open it. '
+        + 'Subfolders such as CD 1 and CD 2 are included when you open their album.')}</p>
     </div>`}
     </section>
   </div>`;
@@ -517,26 +543,26 @@ function LibraryView({ library, onOpen, preview, onPlay, onChangeFolder }) {
           <h1>${library.name}</h1>
           <span class="path mono">${library.folder}</span>
           <div class="row-wrap">
-      <span class="badge b-sync">${count('sync')} synced</span>
-      <span class="badge b-plain">${count('plain')} plain</span>
-      <span class="badge b-none">${count('none')} without lyrics</span>
-      ${count('incomplete') > 0 && html`<span class="badge b-incomplete">${count('incomplete')} with incomplete tags</span>`}
-      ${count('unreadable') > 0 && html`<span class="badge b-unreadable">${count('unreadable')} unreadable</span>`}
+      <span class="badge b-sync">${tr('{n} synced', { n: count('sync') })}</span>
+      <span class="badge b-plain">${tr('{n} plain', { n: count('plain') })}</span>
+      <span class="badge b-none">${tr('{n} without lyrics', { n: count('none') })}</span>
+      ${count('incomplete') > 0 && html`<span class="badge b-incomplete">${tr('{n} with incomplete tags', { n: count('incomplete') })}</span>`}
+      ${count('unreadable') > 0 && html`<span class="badge b-unreadable">${tr('{n} unreadable', { n: count('unreadable') })}</span>`}
           </div>
         </div>
       </div>
       <div class="row-wrap">
-        <button class="btn" onClick=${onChangeFolder}><${Icon} name="folder" /> Change folder…</button>
+        <button class="btn" onClick=${onChangeFolder}><${Icon} name="folder" /> ${tr('Change folder…')}</button>
         <button class="btn btn-primary" disabled=${!first} onClick=${() => onOpen(first.index)}>
-          <${Icon} name=${first ? 'lyrics' : 'check'} /> ${first ? 'First track without lyrics' : 'Every track has lyrics'}
+          <${Icon} name=${first ? 'lyrics' : 'check'} /> ${first ? tr('First track without lyrics') : tr('Every track has lyrics')}
         </button>
       </div>
     </div>
     <div class="card table-box">
       <table>
         <thead><tr>
-          <th class="label num">#</th><th><span class="sr">Listen</span></th><th class="label">Title</th><th class="label">Length</th>
-          <th class="label">Format</th><th class="label">Lyrics</th><th><span class="sr">Open</span></th>
+          <th class="label num">#</th><th><span class="sr">${tr('Listen')}</span></th><th class="label">${tr('Title')}</th><th class="label">${tr('Length')}</th>
+          <th class="label">${tr('Format')}</th><th class="label">${tr('Lyrics')}</th><th><span class="sr">${tr('Open')}</span></th>
         </tr></thead>
         <tbody>
           ${tracks.map((t) => {
@@ -552,7 +578,7 @@ function LibraryView({ library, onOpen, preview, onPlay, onChangeFolder }) {
                 <td class="num mono">${t.index + 1}</td>
                 <td class="play-cell">
                   <button class="btn btn-round" onClick=${(e) => { e.stopPropagation(); onPlay(t.index); }}
-                    aria-label=${(playing ? 'Pause ' : 'Listen to ') + (t.title || t.file)}><${PlayIcon} playing=${playing} size=${14} /></button>
+                    aria-label=${playing ? tr('Pause {title}', { title: t.title || t.file }) : tr('Listen to {title}', { title: t.title || t.file })}><${PlayIcon} playing=${playing} size=${14} /></button>
                 </td>
                 <td><div class="row-wrap" style=${{ flexWrap: 'nowrap' }}>
                   ${thumb && html`<${Cover} index=${t.index} id=${t.cover} size=${40} />`}
@@ -563,10 +589,10 @@ function LibraryView({ library, onOpen, preview, onPlay, onChangeFolder }) {
                 <td><span class="row-wrap">
                   <${StatusBadge} status=${t.status} />
                   <${ScriptBadge} script=${t.script} />
-                  ${t.instrumental && t.status === 'none' && html`<span class="badge b-instr">INSTRUMENTAL?</span>`}
+                  ${t.instrumental && t.status === 'none' && html`<span class="badge b-instr">${tr('INSTRUMENTAL?')}</span>`}
                 </span></td>
                 <td class="open-cell">
-                  <button class="btn btn-flat btn-icon" aria-label=${'Open ' + (t.title || t.file)} title="Open"
+                  <button class="btn btn-flat btn-icon" aria-label=${tr('Open {title}', { title: t.title || t.file })} title=${tr('Open')}
                     onClick=${(e) => { e.stopPropagation(); onOpen(t.index); }}><${Icon} name="right" /></button>
                 </td>
               </tr>`;
@@ -578,7 +604,7 @@ function LibraryView({ library, onOpen, preview, onPlay, onChangeFolder }) {
 }
 
 function MiniPlayer({ track, preview, audio, onPlay, onOpen, onChange, onFailed, onClose }) {
-  return html`<div class="mini-player" role="region" aria-label="Preview">
+  return html`<div class="mini-player" role="region" aria-label=${tr('Preview')}>
     <audio key=${track.index} ref=${audio} src=${`${API}/tracks/${track.index}/audio`} autoplay
       onPlay=${() => onChange({ playing: true })} onPause=${() => onChange({ playing: false })}
       onEnded=${() => onChange({ playing: false })}
@@ -586,7 +612,7 @@ function MiniPlayer({ track, preview, audio, onPlay, onOpen, onChange, onFailed,
       onTimeUpdate=${(e) => onChange({ pos: e.target.currentTime })} onError=${onFailed}></audio>
     <${Cover} index=${track.index} id=${track.cover} size=${44} />
     <button class="btn btn-primary btn-round play" onClick=${onPlay} disabled=${!!preview.error}
-      aria-label=${preview.playing ? 'Pause' : 'Play'}><${PlayIcon} playing=${preview.playing} /></button>
+      aria-label=${preview.playing ? tr('Pause') : tr('Play')}><${PlayIcon} playing=${preview.playing} /></button>
     <div class="grow stack-tight" style=${{ gap: '2px' }}>
       <button class="btn-link mini-title" onClick=${onOpen}>${track.title || track.file}</button>
       ${preview.error
@@ -595,11 +621,11 @@ function MiniPlayer({ track, preview, audio, onPlay, onOpen, onChange, onFailed,
     </div>
     ${!preview.error && html`
       <span class="mono small muted">${fmtClock(preview.pos)} / ${fmtClock(preview.duration)}</span>
-      <label class="sr" for="preview-seek">Position</label>
+      <label class="sr" for="preview-seek">${tr('Position')}</label>
       <input id="preview-seek" type="range" min="0" max=${preview.duration || 0} step="0.5" value=${preview.pos}
         onInput=${(e) => { if (audio.current) audio.current.currentTime = Number(e.target.value); }}
         style=${{ flex: '0 1 260px', minWidth: '100px' }} />`}
-    <button class="btn btn-flat btn-icon" onClick=${onClose} aria-label="Close the preview"><${Icon} name="x" /></button>
+    <button class="btn btn-flat btn-icon" onClick=${onClose} aria-label=${tr('Close the preview')}><${Icon} name="x" /></button>
   </div>`;
 }
 
@@ -623,15 +649,15 @@ function TrackView({ library, index, notify, onOpen, onHome, onUpdated, onNext, 
   };
 
   const remove = async () => {
-    if (!confirm(`Delete the lyrics from “${track.label}”?`)) return;
+    if (!confirm(tr('Delete the lyrics from “{track}”?', { track: track.label }))) return;
     const sidecar = track.staleSidecar && !track.writesSidecar
-      ? confirm(`Also delete '${track.staleSidecar}'? Most players would keep showing those lyrics.`)
+      ? confirm(tr("Also delete '{file}'? Most players would keep showing those lyrics.", { file: track.staleSidecar }))
       : false;
     try {
       const result = await api(`/tracks/${index}/delete`, { sidecar });
       setTrack(result.track);
       onUpdated(result.track);
-      notify('Lyrics deleted.');
+      notify(tr('Lyrics deleted.'));
     } catch (err) {
       notify(err.message, 'error');
     }
@@ -650,7 +676,7 @@ function TrackView({ library, index, notify, onOpen, onHome, onUpdated, onNext, 
 
   const summary = library.tracks[index];
   return html`<div class="split">
-    <aside class="card side" aria-label="Tracks">
+    <aside class="card side" aria-label=${tr('Tracks')}>
       <div class="label" style=${{ padding: '8px 10px' }}>${library.name}</div>
       ${library.tracks.map((t) => html`<button key=${t.index} class=${'list-row' + (t.index === index ? ' current' : '')}
         onClick=${() => onOpen(t.index)} aria-current=${t.index === index ? 'true' : null}>
@@ -664,7 +690,7 @@ function TrackView({ library, index, notify, onOpen, onHome, onUpdated, onNext, 
         <div class="row-wrap" style=${{ gap: '16px', flexWrap: 'nowrap', minWidth: 0 }}>
         <${Cover} index=${index} id=${summary.cover} size=${96} />
         <div class="stack-tight" style=${{ minWidth: 0 }}>
-          <span class="label">Track ${index + 1} of ${total}</span>
+          <span class="label">${tr('Track {number} of {total}', { number: index + 1, total })}</span>
           <h1>${summary.title || summary.file}</h1>
           <span class="muted">${[summary.artist, summary.album, fmtLength(summary.duration), summary.format].filter(Boolean).join(' · ')}</span>
           <span class="muted small mono">${summary.group ? summary.group + '/' : ''}${summary.file}</span>
@@ -673,30 +699,31 @@ function TrackView({ library, index, notify, onOpen, onHome, onUpdated, onNext, 
         <div class="row-wrap">
           <button class="btn" onClick=${() => onPlay(index)}>
             <${PlayIcon} playing=${preview && preview.index === index && preview.playing} />
-            ${preview && preview.index === index && preview.playing ? 'Pause' : 'Listen'}</button>
-          <button class="btn" disabled=${index === 0} onClick=${() => onOpen(index - 1)}><${Icon} name="left" /> Previous</button>
-          <button class="btn" onClick=${onNext}>Next <${Icon} name="right" /></button>
+            ${preview && preview.index === index && preview.playing ? tr('Pause') : tr('Listen')}</button>
+          <button class="btn" disabled=${index === 0} onClick=${() => onOpen(index - 1)}><${Icon} name="left" /> ${tr('Previous')}</button>
+          <button class="btn" onClick=${onNext}>${tr('Next')} <${Icon} name="right" /></button>
         </div>
       </div>
       ${error && html`<p class="note note-error">${error}</p>`}
-      ${!track && !error && html`<p class="muted">Reading the track…</p>`}
+      ${!track && !error && html`<p class="muted">${tr('Reading the track…')}</p>`}
       ${track && html`
-        ${track.error && html`<p class="note note-error">The file could not be read: ${track.error}</p>`}
-        ${track.status === 'incomplete' && html`<p class="note note-warn">The title or artist tag is missing, and lyrembed searches with both. Enter them below to search anyway.</p>`}
-        ${track.instrumentalHint && html`<p class="note note-gray">♪ Probably instrumental: ${track.instrumentalHint}.</p>`}
+        ${track.error && html`<p class="note note-error">${tr('The file could not be read: {error}', { error: track.error })}</p>`}
+        ${track.status === 'incomplete' && html`<p class="note note-warn">${tr('The title or artist tag is missing, and lyrembed searches with both. '
+          + 'Enter them below to search anyway.')}</p>`}
+        ${track.instrumentalHint && html`<p class="note note-gray">${tr('♪ Probably instrumental: {reason}.', { reason: track.instrumentalHint })}</p>`}
         ${track.notice && html`<p class="note note-warn">${track.notice}</p>`}
         ${track.lyrics && html`<div class="card pad stack">
           <div class="row-wrap">
-            <h2 style=${{ marginRight: '6px' }}>Embedded lyrics</h2>
+            <h2 style=${{ marginRight: '6px' }}>${tr('Embedded lyrics')}</h2>
             <${StatusBadge} status=${track.status} short=${true} />
             <${ScriptBadge} script=${track.script} />
           </div>
           <div class="lyrics-preview mono">${track.lyrics}</div>
           <div class="row-wrap">
-            <button class="btn btn-primary" onClick=${() => onEdit(track.lyrics, 'Embedded')}><${Icon} name="pencil" /> Check and edit</button>
-            <button class="btn" disabled=${searching} onClick=${() => setSearching(true)}><${Icon} name="search" /> Search for other versions</button>
-            <button class="btn" onClick=${extract}><${Icon} name="down" /> Extract to .lrc</button>
-            <button class="btn btn-danger" onClick=${remove}><${Icon} name="trash" /> Delete lyrics…</button>
+            <button class="btn btn-primary" onClick=${() => onEdit(track.lyrics, EMBEDDED)}><${Icon} name="pencil" /> ${tr('Check and edit')}</button>
+            <button class="btn" disabled=${searching} onClick=${() => setSearching(true)}><${Icon} name="search" /> ${tr('Search for other versions')}</button>
+            <button class="btn" onClick=${extract}><${Icon} name="down" /> ${tr('Extract to .lrc')}</button>
+            <button class="btn btn-danger" onClick=${remove}><${Icon} name="trash" /> ${tr('Delete lyrics…')}</button>
           </div>
         </div>`}
         ${!track.error && (!track.lyrics || searching) && html`<${SearchPanel} key=${'s' + index} track=${track}
@@ -742,7 +769,7 @@ function SearchPanel({ track, onSave, onEdit, notify, romanize, onRomanize, belo
     if (pending.current) pending.current.abort();
     pending.current = null;
     setBusy(false);
-    setError('Search cancelled. Search again to start it over.');
+    setError(tr('Search cancelled. Search again to start it over.'));
   };
   useEffect(() => {
     if (track.status !== 'incomplete') run();
@@ -764,15 +791,16 @@ function SearchPanel({ track, onSave, onEdit, notify, romanize, onRomanize, belo
       if (romanize && chosen.script !== 'latin') {
         const r = await api('/auto-romanize', { lyrics });
         if (r.blocked) {
-          notify(`Not saved: ${r.blocked}, so the lyrics can't be romanized. Untick "Romanize when saving" to save them as they are.`, 'warn');
+          notify(tr('Not saved: {reason}, so the lyrics can\'t be romanized. Untick “Romanize when saving” to save them as they are.',
+            { reason: r.blocked }), 'warn');
           return;
         }
         if (r.lyrics) {
           lyrics = r.lyrics;
-          note = `, romanized (${r.language})`;
+          note = tr(', romanized ({language})', { language: r.language });
         }
       }
-      await onSave(lyrics, `Saved lyrics from ${source(chosen)}${note}.`, next);
+      await onSave(lyrics, tr('Saved lyrics from {source}.', { source: source(chosen) + note }), next);
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -782,81 +810,87 @@ function SearchPanel({ track, onSave, onEdit, notify, romanize, onRomanize, belo
 
   return html`<div class="stack">
     <div class="row-wrap">
-      <h2 style=${{ marginRight: '8px' }}>Search results</h2>
-      ${result && result.cached && !busy && html`<span class="muted small">from this session's cache</span>`}
+      <h2 style=${{ marginRight: '8px' }}>${tr('Search results')}</h2>
+      ${result && result.cached && !busy && html`<span class="muted small">${tr("from this session's cache")}</span>`}
       ${busy && html`<span class="row-wrap muted small"><span class="spinner" aria-hidden="true"></span>
-        Searching LRCLIB, NetEase and QQ Music… <button class="btn-link" onClick=${cancel}>Cancel</button></span>`}
+        ${tr('Searching LRCLIB, NetEase and QQ Music…')} <button class="btn-link" onClick=${cancel}>${tr('Cancel')}</button></span>`}
     </div>
     ${error && html`<p class="note note-warn">${error}</p>`}
     ${result && !busy && html`
       ${Object.entries(result.errors).map(([provider, messages]) => messages.map((m) =>
         html`<p class="note note-warn small">${provider}: ${m}</p>`))}
       ${Object.keys(result.rateLimited).length > 0 && html`<p class="note note-warn small">
-        ${Object.keys(result.rateLimited).join(', ')} is limiting requests right now. Search again in a minute.</p>`}
+        ${tr('{providers} is limiting requests right now. Search again in a minute.',
+          { providers: Object.keys(result.rateLimited).join(', ') })}</p>`}
       ${result.fallback.length > 0 && html`<p class="note note-info small">
-        No synced lyrics from LRCLIB, NetEase or QQ Music - also searched ${result.fallback.join(' and ')}.</p>`}
-      ${result.instrumental && html`<p class="note note-gray">♪ Marked as instrumental by ${result.instrumental} - this track most likely has no lyrics.</p>`}
+        ${/* Translators: {places} are "as NAME", "on Megalobiz" and "via syncedlyrics (…)" */
+          tr('No synced lyrics from LRCLIB, NetEase or QQ Music - also searched {places}.', { places: listed(result.fallback) })}</p>`}
+      ${result.instrumental && html`<p class="note note-gray">${tr('♪ Marked as instrumental by {providers} - this track most likely has no lyrics.',
+        { providers: result.instrumental })}</p>`}
     `}
     <div class="results">
       <div class="card list">
-        ${result && !all.length && !busy && html`<p class="muted" style=${{ padding: '10px 14px' }}>No results match this track's title and artist.</p>`}
+        ${result && !all.length && !busy && html`<p class="muted" style=${{ padding: '10px 14px' }}>${tr("No results match this track's title and artist.")}</p>`}
         ${all.map((c) => html`<button key=${c.number} class=${'list-row cand' + (c.number === selected ? ' selected' : '')}
           onClick=${() => setSelected(c.number)}>
           <span class="key">${c.number}</span>
           <span class="body">
             <span class="row-wrap">
               <span class=${'badge p-' + c.provider}>${c.providerName}</span>
-              <span class=${'badge ' + (c.synced ? 'b-sync' : 'b-plain')}>${c.synced ? 'SYNC' : 'PLAIN'}</span>
+              <span class=${'badge ' + (c.synced ? 'b-sync' : 'b-plain')}>${c.synced ? tr('SYNC') : tr('PLAIN')}</span>
               <${ScriptBadge} script=${c.script} />
-              ${c.number === result.highlight && html`<span class="best">Best match</span>`}
-              ${c.exact && c.number !== result.highlight && html`<span class="best">Exact match</span>`}
+              ${c.number === result.highlight && html`<span class="best">${tr('Best match')}</span>`}
+              ${c.exact && c.number !== result.highlight && html`<span class="best">${tr('Exact match')}</span>`}
               ${c.mismatch.length > 0 && html`<span class="flag-bad">≠ ${c.mismatch.join('/')}</span>`}
             </span>
-            <span><b>${c.title}</b> <span class="muted">– ${c.artist || 'unknown artist'}</span></span>
-            <span class="muted small">${lengthLabel(c)} · ${c.album}${c.unverified ? ' · not verified' : ''}</span>
+            <span><b>${c.title}</b> <span class="muted">– ${c.artist || tr('unknown artist')}</span></span>
+            <span class="muted small">${lengthLabel(c)} · ${c.album}${c.unverified ? ' · ' + tr('not verified') : ''}</span>
           </span>
         </button>`)}
         ${result && result.unrelated.length > 0 && html`<button class="btn-link" style=${{ padding: '8px 14px', textAlign: 'left' }}
           onClick=${() => setShowUnrelated(!showUnrelated)}>
-          ${showUnrelated ? 'Hide' : 'Show'} ${result.unrelated.length} result${result.unrelated.length === 1 ? '' : 's'} for other titles or artists</button>`}
+          ${showUnrelated
+            ? trn('Hide {n} result for other titles or artists', 'Hide {n} results for other titles or artists', result.unrelated.length)
+            : trn('Show {n} result for other titles or artists', 'Show {n} results for other titles or artists', result.unrelated.length)}</button>`}
         <form class="query stack-tight" onSubmit=${(e) => { e.preventDefault(); setCustom(true); run({ title, artist }); }}>
-          <span class="label">Search with other terms</span>
+          <span class="label">${tr('Search with other terms')}</span>
           <div class="row-wrap">
-            <label class="sr" for="q-title">Title</label>
-            <input id="q-title" type="text" placeholder="Title" value=${title} onInput=${(e) => setTitle(e.target.value)} style=${{ flex: '2 1 160px' }} />
-            <label class="sr" for="q-artist">Artist</label>
-            <input id="q-artist" type="text" placeholder="Artist" value=${artist} onInput=${(e) => setArtist(e.target.value)} />
-            <button class="btn" type="submit" disabled=${busy}><${Icon} name="search" /> Search</button>
+            <label class="sr" for="q-title">${tr('Title')}</label>
+            <input id="q-title" type="text" placeholder=${tr('Title')} value=${title} onInput=${(e) => setTitle(e.target.value)} style=${{ flex: '2 1 160px' }} />
+            <label class="sr" for="q-artist">${tr('Artist')}</label>
+            <input id="q-artist" type="text" placeholder=${tr('Artist')} value=${artist} onInput=${(e) => setArtist(e.target.value)} />
+            <button class="btn" type="submit" disabled=${busy}><${Icon} name="search" /> ${tr('Search')}</button>
           </div>
           <div class="row-wrap">
-            <button class="btn-link" type="button" disabled=${busy} onClick=${() => run({ ...query, refresh: true })}>Search again, without the cache</button>
+            <button class="btn-link" type="button" disabled=${busy} onClick=${() => run({ ...query, refresh: true })}>${tr('Search again, without the cache')}</button>
             ${result && result.unsearchedAliases.length > 0 && html`<button class="btn-link" type="button" disabled=${busy}
-              onClick=${() => run({ ...query, aliases: true })}>Also search as ${result.unsearchedAliases.join(', ')}</button>`}
-            <button class="btn-link" type="button" onClick=${() => onEdit('', 'Typed in')}>Type or paste lyrics yourself</button>
+              onClick=${() => run({ ...query, aliases: true })}>${tr('Also search as {names}', { names: result.unsearchedAliases.join(', ') })}</button>`}
+            <button class="btn-link" type="button" onClick=${() => onEdit('', tr('Typed in'))}>${tr('Type or paste lyrics yourself')}</button>
           </div>
         </form>
       </div>
 
       ${chosen && html`<div class="card pad stack preview">
         <div class="row-wrap">
-          <span class="label" style=${{ marginRight: '6px' }}>Preview</span>
+          <span class="label" style=${{ marginRight: '6px' }}>${tr('Preview')}</span>
           <span class=${'badge p-' + chosen.provider}>${chosen.providerName}</span>
-          <span class=${'badge ' + (chosen.synced ? 'b-sync' : 'b-plain')}>${chosen.synced ? 'SYNC' : 'PLAIN'}</span>
+          <span class=${'badge ' + (chosen.synced ? 'b-sync' : 'b-plain')}>${chosen.synced ? tr('SYNC') : tr('PLAIN')}</span>
           <${ScriptBadge} script=${chosen.script} />
         </div>
         ${chosen.url && html`<a href=${chosen.url} target="_blank" rel="noopener noreferrer" class="small row-wrap">
-          The lyrics' page at ${chosen.providerName} <${Icon} name="link" size=${14} /></a>`}
+          ${tr("The lyrics' page at {site}", { site: chosen.providerName })} <${Icon} name="link" size=${14} /></a>`}
         <div class="lyrics-preview mono">${chosen.text}</div>
         <label class="check small">
           <input type="checkbox" checked=${romanize} disabled=${chosen.script === 'latin'} onChange=${() => onRomanize(!romanize)} />
-          <span><b>Romanize when saving</b>${chosen.script === 'latin' ? html` <span class="muted">(already Latin)</span>` : ''}<br />
-            <span class="muted">${'Detected script; ' + (below ? 'the original stays, the romanized line goes below it' : 'romanized lines replace the original')
-              + ' (Settings: romanization layout).'}</span></span>
+          <span><b>${tr('Romanize when saving')}</b>${chosen.script === 'latin' ? html` <span class="muted">${tr('(already Latin)')}</span>` : ''}<br />
+            <span class="muted">${below
+              ? tr('Detected script; the original stays, the romanized line goes below it (Settings: Romanization layout).')
+              : tr('Detected script; romanized lines replace the original (Settings: Romanization layout).')}</span></span>
         </label>
         <div class="row-wrap">
-          <button class="btn btn-primary" disabled=${saving} onClick=${() => saveChosen(true)}><${Icon} name="save" /> Save and go to the next track</button>
-          <button class="btn" disabled=${saving} onClick=${() => saveChosen(false)}><${Icon} name="save" /> Save</button>
-          <button class="btn" onClick=${() => onEdit(chosen.text, chosen.providerName, all, chosen.number)}><${Icon} name="pencil" /> Check and edit</button>
+          <button class="btn btn-primary" disabled=${saving} onClick=${() => saveChosen(true)}><${Icon} name="save" /> ${tr('Save and go to the next track')}</button>
+          <button class="btn" disabled=${saving} onClick=${() => saveChosen(false)}><${Icon} name="save" /> ${tr('Save')}</button>
+          <button class="btn" onClick=${() => onEdit(chosen.text, chosen.providerName, all, chosen.number)}><${Icon} name="pencil" /> ${tr('Check and edit')}</button>
         </div>
       </div>`}
     </div>
@@ -866,41 +900,41 @@ function SearchPanel({ track, onSave, onEdit, notify, romanize, onRomanize, belo
 // --- bulk actions ------------------------------------------------------------------------
 const ACTIONS = {
   fetch: {
-    label: 'Fetch lyrics automatically',
-    about: 'Saves the confident match for each track, like lyrembed --auto. Tracks that already have lyrics are skipped '
-      + 'unless you allow replacing them; instrumentals and tracks with incomplete tags are skipped too.',
+    label: tr('Fetch lyrics automatically'),
+    about: tr('Saves the confident match for each track, like lyrembed --auto. Tracks that already have lyrics are skipped '
+      + 'unless you allow replacing them; instrumentals and tracks with incomplete tags are skipped too.'),
   },
   romanize: {
-    label: 'Romanize embedded lyrics',
-    about: 'Romanizes each track in the script lyrembed detects; Han characters nothing else decides are read as Chinese. '
-      + 'The layout follows the setting "romanization layout". The previous lyrics are backed up first.',
+    label: tr('Romanize embedded lyrics'),
+    about: tr('Romanizes each track in the script lyrembed detects; Han characters nothing else decides are read as Chinese. '
+      + 'The layout follows the setting “Romanization layout”. The previous lyrics are backed up first.'),
   },
   sidecars: {
-    label: 'Extract embedded lyrics to .lrc files',
-    about: 'Writes each track\'s embedded lyrics to a .lrc file next to it. A differing .lrc file is backed up first.',
+    label: tr('Extract embedded lyrics to .lrc files'),
+    about: tr('Writes each track\'s embedded lyrics to a .lrc file next to it. A differing .lrc file is backed up first.'),
   },
   delete: {
-    label: 'Delete embedded lyrics',
-    about: 'Deletes the embedded lyrics. They are backed up first.',
+    label: tr('Delete embedded lyrics'),
+    about: tr('Deletes the embedded lyrics. They are backed up first.'),
   },
   isrc: {
-    label: 'Add missing ISRCs from MusicBrainz',
-    about: 'Adds the ISRC of each track\'s recording. The album is found by its MusicBrainz album ID (MusicBrainz Picard '
+    label: tr('Add missing ISRCs from MusicBrainz'),
+    about: tr('Adds the ISRC of each track\'s recording. The album is found by its MusicBrainz album ID (MusicBrainz Picard '
       + 'writes one), else by searching for its title and album artist; a release found by searching is only used when '
       + 'every track of the album fits it (number, title, length). An ISRC a track already has is kept. '
-      + 'Try a dry run first: it names each release it found.',
+      + 'Try a dry run first: it names each release it found.'),
   },
 };
 // The actions that can run as a dry run.
 const DRY_RUNS = ['fetch', 'isrc'];
 
 function rowBadge(row) {
-  if (row.kind === 'pause') return ['b-plain', 'WAITING'];
-  if (row.kind === 'notice') return ['b-plain', 'NOTE'];
-  if (row.result === 'done') return ['b-sync', 'DONE'];
-  if (row.result === 'planned') return ['b-script', 'WOULD SAVE'];
-  if (row.result === 'failed') return ['b-none', 'FAILED'];
-  return [row.notable ? 'b-plain' : 'b-instr', 'SKIPPED'];
+  if (row.kind === 'pause') return ['b-plain', tr('WAITING')];
+  if (row.kind === 'notice') return ['b-plain', tr('NOTE')];
+  if (row.result === 'done') return ['b-sync', tr('DONE')];
+  if (row.result === 'planned') return ['b-script', tr('WOULD SAVE')];
+  if (row.result === 'failed') return ['b-none', tr('FAILED')];
+  return [row.notable ? 'b-plain' : 'b-instr', tr('SKIPPED')];
 }
 
 function BulkView({ library, job, onJob, onOpen, notify }) {
@@ -922,7 +956,7 @@ function BulkView({ library, job, onJob, onOpen, notify }) {
   const withSidecar = tracks.filter((t) => chosen.has(t.index) && t.hasSidecar).length;
 
   const start = async () => {
-    if (action === 'delete' && !confirm(`Delete the lyrics of ${chosen.size} track${chosen.size === 1 ? '' : 's'}?`)) return;
+    if (action === 'delete' && !confirm(trn('Delete the lyrics of {n} track?', 'Delete the lyrics of {n} tracks?', chosen.size))) return;
     setStarting(true);
     try {
       const result = await api('/jobs', {
@@ -941,9 +975,9 @@ function BulkView({ library, job, onJob, onOpen, notify }) {
 
   return html`<div class="stack">
     <div class="stack-tight">
-      <span class="label">Bulk actions · ${library.name}</span>
-      <h1>Run one action on many tracks</h1>
-      <span class="muted">Runs without further questions; you can stop it between tracks.</span>
+      <span class="label">${tr('Bulk actions')} · ${library.name}</span>
+      <h1>${tr('Run one action on many tracks')}</h1>
+      <span class="muted">${tr('Runs without further questions; you can stop it between tracks.')}</span>
     </div>
     <div class="card pad stack">
       <div class="stack-tight">
@@ -954,30 +988,31 @@ function BulkView({ library, job, onJob, onOpen, notify }) {
       </div>
       ${DRY_RUNS.includes(action) && html`<div class="stack-tight options">
         ${action === 'fetch' && html`<label class="check"><input type="checkbox" checked=${overwrite} onChange=${() => setOverwrite(!overwrite)} />
-          <span>Also replace lyrics that are already there <span class="muted">(backed up first)</span></span></label>`}
+          <span>${tr('Also replace lyrics that are already there')} <span class="muted">${tr('(backed up first)')}</span></span></label>`}
         <label class="check"><input type="checkbox" checked=${dryRun} onChange=${() => setDryRun(!dryRun)} />
-          <span>Dry run: ${action === 'isrc' ? 'look up' : 'search'} and report, write nothing</span></label>
-        ${action === 'fetch' && html`<label class="row-wrap small"><span>Romanize what it saves</span>
+          <span>${action === 'isrc' ? tr('Dry run: look up and report, write nothing') : tr('Dry run: search and report, write nothing')}</span></label>
+        ${action === 'fetch' && html`<label class="row-wrap small"><span>${tr('Romanize what it saves')}</span>
           <select value=${romanize} onChange=${(e) => setRomanize(e.target.value)}>
-            <option value="setting">as the setting says</option><option value="yes">yes</option><option value="no">no</option>
+            <option value="setting">${tr('as the setting says')}</option><option value="yes">${tr('yes')}</option><option value="no">${tr('no')}</option>
           </select></label>`}
       </div>`}
       ${action === 'delete' && withSidecar > 0 && html`<label class="check options">
         <input type="checkbox" checked=${sidecars} onChange=${() => setSidecars(!sidecars)} />
-        <span>Also delete the .lrc files next to ${withSidecar} of these tracks <span class="muted">(most players would keep showing them)</span></span>
+        <span>${trn('Also delete the .lrc file next to {n} of these tracks', 'Also delete the .lrc files next to {n} of these tracks', withSidecar)}
+          ${' '}<span class="muted">${tr('(most players would keep showing them)')}</span></span>
       </label>`}
     </div>
 
     <div class="card pad stack-tight">
       <div class="spread" style=${{ alignItems: 'center' }}>
-        <span class="label">Tracks: ${chosen.size} of ${tracks.length}</span>
+        <span class="label">${tr('Tracks: {chosen} of {total}', { chosen: chosen.size, total: tracks.length })}</span>
         <div class="row-wrap">
-          <button class="btn btn-small" onClick=${() => pick(() => true)}>All</button>
-          <button class="btn btn-small" onClick=${() => pick(() => false)}>None</button>
+          <button class="btn btn-small" onClick=${() => pick(() => true)}>${tr('All')}</button>
+          <button class="btn btn-small" onClick=${() => pick(() => false)}>${tr('None')}</button>
           ${action === 'isrc'
-            ? html`<button class="btn btn-small" onClick=${() => pick((t) => !t.hasIsrc)}>Without ISRC</button>`
-            : html`<button class="btn btn-small" onClick=${() => pick((t) => t.status === 'none')}>Without lyrics</button>
-          <button class="btn btn-small" onClick=${() => pick((t) => t.status === 'sync' || t.status === 'plain')}>With lyrics</button>`}
+            ? html`<button class="btn btn-small" onClick=${() => pick((t) => !t.hasIsrc)}>${tr('Without ISRC')}</button>`
+            : html`<button class="btn btn-small" onClick=${() => pick((t) => t.status === 'none')}>${tr('Without lyrics')}</button>
+          <button class="btn btn-small" onClick=${() => pick((t) => t.status === 'sync' || t.status === 'plain')}>${tr('With lyrics')}</button>`}
         </div>
       </div>
       <div class="pick-list">
@@ -986,14 +1021,14 @@ function BulkView({ library, job, onJob, onOpen, notify }) {
           <span class="mono muted small" style=${{ width: '24px' }}>${t.index + 1}</span>
           <span class="grow">${t.title || t.file} <span class="muted small">${t.artist}</span></span>
           ${action === 'isrc'
-            ? html`<span class=${'badge ' + (t.hasIsrc ? 'b-sync' : 'b-plain')}>${t.hasIsrc ? 'ISRC' : 'NO ISRC'}</span>`
+            ? html`<span class=${'badge ' + (t.hasIsrc ? 'b-sync' : 'b-plain')}>${t.hasIsrc ? 'ISRC' : tr('NO ISRC')}</span>`
             : html`<${StatusBadge} status=${t.status} short=${true} />`}
         </label>`)}
       </div>
     </div>
     <div class="row-wrap">
       <button class="btn btn-primary" disabled=${!chosen.size || starting} onClick=${start}>
-        <${Icon} name="layers" /> ${DRY_RUNS.includes(action) && dryRun ? 'Start the dry run' : 'Start'}</button>
+        <${Icon} name="layers" /> ${DRY_RUNS.includes(action) && dryRun ? tr('Start the dry run') : tr('Start')}</button>
     </div>
   </div>`;
 }
@@ -1007,7 +1042,7 @@ function ReviewAlbum({ album, picard, onOpen, notify }) {
     setOpening(true);
     try {
       const r = await api('/picard', { tracks: indices });
-      notify(`${r.count} track${r.count === 1 ? '' : 's'} sent to MusicBrainz Picard.`, 'info');
+      notify(trn('{n} track sent to MusicBrainz Picard.', '{n} tracks sent to MusicBrainz Picard.', r.count), 'info');
     } catch (err) {
       notify(err.message, 'error');
     } finally {
@@ -1016,14 +1051,14 @@ function ReviewAlbum({ album, picard, onOpen, notify }) {
   };
   return html`<div class="stack-tight review-album">
     <div class="spread" style=${{ alignItems: 'center' }}>
-      <span><b>${album.album || album.folder || 'No album'}</b>
+      <span><b>${album.album || album.folder || tr('No album')}</b>
         <span class="muted small"> ${album.artist}${album.folder ? html` · <span class="mono">${album.folder}</span>` : ''}</span></span>
       ${picard && indices.length > 0 && html`<button class="btn btn-small" disabled=${opening} onClick=${openInPicard}>
-        <${Icon} name="tag" /> Open in Picard</button>`}
+        <${Icon} name="tag" /> ${tr('Open in Picard')}</button>`}
     </div>
     ${album.reason && html`<span class="muted small">${album.reason}</span>`}
     <details>
-      <summary class="small">${album.tracks.length} track${album.tracks.length === 1 ? '' : 's'}</summary>
+      <summary class="small">${trn('{n} track', '{n} tracks', album.tracks.length)}</summary>
       <div class="stack-tight" style=${{ paddingTop: '6px' }}>
         ${album.tracks.map((t, i) => html`<span class="small" key=${i}>
           ${t.index !== null && t.index !== undefined
@@ -1036,22 +1071,23 @@ function ReviewAlbum({ album, picard, onOpen, notify }) {
 
 function Review({ review, picard, onOpen, notify }) {
   const count = (albums) => albums.reduce((n, a) => n + a.tracks.length, 0);
-  const tracks = (albums) => `${count(albums)} track${count(albums) === 1 ? '' : 's'} on ${albums.length} album${albums.length === 1 ? '' : 's'}`;
+  const tracks = (albums) => tr('{tracks} on {albums}', {
+    tracks: trn('{n} track', '{n} tracks', count(albums)), albums: trn('{n} album', '{n} albums', albums.length) });
   return html`
     ${review.check.length > 0 && html`<div class="card pad stack">
       <div class="stack-tight">
-        <h2>To check in MusicBrainz Picard</h2>
-        <span class="muted small">${tracks(review.check)} were not found on MusicBrainz or didn't fit what was found.
-          Tag them in Picard (it writes the album's MusicBrainz ID), then run this again.
-          ${!picard && ' Picard isn\'t installed here: open the folders in it by hand.'}</span>
+        <h2>${tr('To check in MusicBrainz Picard')}</h2>
+        <span class="muted small">${tr("Not found on MusicBrainz, or not fitting what was found: {tracks}.", { tracks: tracks(review.check) })}
+          ${' '}${tr("Tag them in Picard (it writes the album's MusicBrainz ID), then run this again.")}
+          ${' '}${!picard && tr("Picard isn't installed here: open the folders in it by hand.")}</span>
       </div>
       ${review.check.map((album, i) => html`<${ReviewAlbum} key=${i} album=${album} picard=${picard} onOpen=${onOpen} notify=${notify} />`)}
     </div>`}
     ${review.without.length > 0 && html`<details class="card">
-      <summary><h2>On MusicBrainz without an ISRC</h2> <span class="muted small">${tracks(review.without)}</span></summary>
+      <summary><h2>${tr('On MusicBrainz without an ISRC')}</h2> <span class="muted small">${tracks(review.without)}</span></summary>
       <div class="pad stack">
-        <span class="muted small">MusicBrainz knows these recordings but has no ISRC for them; Picard can't add one.
-          ISRCs can be added on MusicBrainz itself.</span>
+        <span class="muted small">${tr("MusicBrainz knows these recordings but has no ISRC for them; Picard can't add one. "
+          + 'ISRCs can be added on MusicBrainz itself.')}</span>
         ${review.without.map((album, i) => html`<${ReviewAlbum} key=${i} album=${album} picard=${false} onOpen=${onOpen} notify=${notify} />`)}
       </div>
     </details>`}`;
@@ -1062,12 +1098,12 @@ function JobView({ job, picard, notify, onOpen, onDone }) {
   const t = job.tally;
   return html`<div class="stack">
     <div class="stack-tight">
-      <span class="label">Bulk actions${job.dryRun ? ' · dry run' : ''}</span>
+      <span class="label">${tr('Bulk actions')}${job.dryRun ? ' · ' + tr('dry run') : ''}</span>
       <h1>${job.label}</h1>
     </div>
     <div class="card pad stack">
       <div class="spread" style=${{ alignItems: 'center' }}>
-        <b>${job.running ? (job.stopping ? 'Stopping after this track…' : 'Running…') : job.stopped ? 'Stopped' : 'Done'}</b>
+        <b>${job.running ? (job.stopping ? tr('Stopping after this track…') : tr('Running…')) : job.stopped ? tr('Stopped') : tr('Done')}</b>
         <span class="mono muted small">${job.processed} / ${job.total}</span>
       </div>
       <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow=${percent}>
@@ -1091,27 +1127,29 @@ function JobView({ job, picard, notify, onOpen, onDone }) {
         })}
       </div>
       ${!job.running && html`<div class="bar" style=${{ borderTop: '1px solid var(--border)', paddingTop: '14px' }}>
-        <span class="grow">${job.dryRun ? 'Would save' : 'Done'}: <b>${t.done}</b> · Skipped: <b>${t.skipped}</b> · Failed: <b>${t.failed}</b>
-          ${job.backupRoot && html`<br /><span class="muted small">The previous lyrics were backed up to <span class="mono">${job.backupRoot}</span></span>`}</span>
-        <button class="btn" onClick=${onDone}><${Icon} name="refresh" /> New run</button>
+        <span class="grow">${job.dryRun ? tr('Would save') : tr('Done')}: <b>${t.done}</b> · ${tr('Skipped')}: <b>${t.skipped}</b> · ${tr('Failed')}: <b>${t.failed}</b>
+          ${job.backupRoot && html`<br /><span class="muted small">${tr('The previous lyrics were backed up to {folder}',
+            { folder: html`<span class="mono">${job.backupRoot}</span>` })}</span>`}</span>
+        <button class="btn" onClick=${onDone}><${Icon} name="refresh" /> ${tr('New run')}</button>
       </div>`}
-      ${job.running && html`<div><button class="btn btn-danger" disabled=${job.stopping} onClick=${() => api('/jobs/current/stop', {})}><${Icon} name="stop" /> Stop</button></div>`}
+      ${job.running && html`<div><button class="btn btn-danger" disabled=${job.stopping} onClick=${() => api('/jobs/current/stop', {})}><${Icon} name="stop" /> ${tr('Stop')}</button></div>`}
     </div>
     ${!job.running && job.review && html`<${Review} review=${job.review} picard=${picard} onOpen=${onOpen} notify=${notify} />`}
   </div>`;
 }
 
 // --- settings ------------------------------------------------------------------------------
-const NAMES = [[/\bid3 v2\b/i, 'ID3v2'], [/\buslt\b/i, 'USLT'], [/\blrc\b/i, '.lrc'], [/\blrclib\b/i, 'LRCLIB'],
-  [/\bnetease\b/i, 'NetEase'], [/\bqqmusic\b/i, 'QQ Music'], [/\bmegalobiz\b/i, 'Megalobiz'],
-  [/\bmusicbrainz\b/i, 'MusicBrainz'], [/\bapi\b/i, 'API']];
-const humanize = (key) => NAMES.reduce((label, [pattern, name]) => label.replace(pattern, name),
-  key.replace(/_/g, ' ')).replace(/^./, (c) => c.toUpperCase());
-
 function fieldText(setting, value) {
   if (setting.kind === 'list') return value.join('\n');
   if (setting.kind === 'bool') return value;
   return String(value);
+}
+
+// A setting's value in words, for the way back to the default.
+function valueText(setting, value) {
+  if (setting.kind === 'bool') return value ? tr('on') : tr('off');
+  if (setting.choices) return setting.choiceLabels[setting.choices.indexOf(value)] || String(value);
+  return (setting.kind === 'list' ? value.join(', ') : String(value)) || tr('empty');
 }
 
 // The typed text back into the setting's type; throws a message when it does not fit.
@@ -1119,10 +1157,12 @@ function fieldValue(setting, raw) {
   if (setting.kind === 'bool') return raw;
   if (setting.kind === 'list') return raw.split('\n').map((s) => s.trim()).filter(Boolean);
   if (setting.kind === 'int' || setting.kind === 'float') {
-    const number = Number(String(raw).trim());
-    if (String(raw).trim() === '' || Number.isNaN(number)) throw new Error('needs a number');
-    if (setting.kind === 'int' && !Number.isInteger(number)) throw new Error('needs a whole number');
-    if (setting.minimum !== null && number < setting.minimum) throw new Error(`must be at least ${setting.minimum}`);
+    // Most languages write 0,1 for 0.1; in English a comma separates thousands.
+    const typed = String(raw).trim();
+    const number = Number(language.startsWith('en') ? typed : typed.replace(/^(-?\d*),(\d+)$/, '$1.$2'));
+    if (String(raw).trim() === '' || Number.isNaN(number)) throw new Error(tr('needs a number'));
+    if (setting.kind === 'int' && !Number.isInteger(number)) throw new Error(tr('needs a whole number'));
+    if (setting.minimum !== null && number < setting.minimum) throw new Error(tr('must be at least {number}', { number: setting.minimum }));
     return number;
   }
   return raw;
@@ -1135,7 +1175,7 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => { api('/settings').then(setData).catch((err) => setError(err.message)); }, []);
-  if (!data) return error ? html`<p class="note note-error">${error}</p>` : html`<p class="muted">Loading the settings…</p>`;
+  if (!data) return error ? html`<p class="note note-error">${error}</p>` : html`<p class="muted">${tr('Loading the settings…')}</p>`;
 
   const id = (s) => `${s.section}.${s.key}`;
   const all = data.groups.flatMap((g) => g.settings);
@@ -1157,9 +1197,15 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
     setError('');
     try {
       const result = await api('/settings', { changes });
+      if (changes.some((c) => c.section === 'settings' && c.key === 'language')) {
+        // The page gets its texts when it loads.
+        try { sessionStorage.setItem(LANGUAGE_CHANGED, '1'); } catch { /* it opens on the tracks instead */ }
+        location.reload();
+        return;
+      }
       setData(result);
       setEdits({});
-      notify(`Saved to ${result.path}.`);
+      notify(tr('Saved to {file}.', { file: result.path }));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -1175,7 +1221,7 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
       ? html`<input type="checkbox" class="switch" role="switch" id=${id(s)} checked=${current} onChange=${(e) => set(s, e.target.checked)} />`
       : s.choices
         ? html`<select id=${id(s)} value=${String(current)} onChange=${(e) => set(s, s.kind === 'int' ? Number(e.target.value) : e.target.value)}>
-            ${s.choices.map((c) => html`<option value=${String(c)}>${String(c)}</option>`)}</select>`
+            ${s.choices.map((c, i) => html`<option value=${String(c)}>${s.choiceLabels[i]}</option>`)}</select>`
         : s.kind === 'list'
           ? html`<textarea id=${id(s)} class="mono" rows=${Math.max(2, String(current).split('\n').length)} value=${current}
               onInput=${(e) => set(s, e.target.value)}></textarea>`
@@ -1183,13 +1229,14 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
               inputmode=${s.kind === 'int' || s.kind === 'float' ? 'decimal' : null} onInput=${(e) => set(s, e.target.value)} />`;
     return html`<div class="setting" key=${id(s)}>
       <div class="stack-tight grow">
-        <label for=${id(s)}><b>${humanize(s.key)}</b> <span class="mono muted small">${id(s)}</span>
-          ${changed && html` <span class="badge b-script">changed</span>`}</label>
+        <label for=${id(s)}><b>${s.name}</b> <span class="mono muted small">${id(s)}</span>
+          ${changed && html` <span class="badge b-script">${tr('changed')}</span>`}</label>
         ${s.help && html`<span class="muted small">${s.help}</span>`}
         ${s.kind !== 'bool' && control}
-        ${s.kind === 'list' && html`<span class="muted small">One per line.</span>`}
-        ${problems[id(s)] && html`<span class="small" style=${{ color: 'var(--bad)' }}>${humanize(s.key)} ${problems[id(s)]}.</span>`}
-        ${notDefault && html`<span><button class="btn-link" onClick=${() => set(s, fieldText(s, s.default))}>Back to the default (${s.kind === 'list' ? s.default.join(', ') || 'empty' : String(s.default) || 'empty'})</button></span>`}
+        ${s.kind === 'list' && html`<span class="muted small">${tr('One per line.')}</span>`}
+        ${problems[id(s)] && html`<span class="small" style=${{ color: 'var(--bad)' }}>${/* Translators: {problem} is "needs a number" and the like */
+          tr('{setting} {problem}.', { setting: s.name, problem: problems[id(s)] })}</span>`}
+        ${notDefault && html`<span><button class="btn-link" onClick=${() => set(s, fieldText(s, s.default))}>${tr('Back to the default ({value})', { value: valueText(s, s.default) })}</button></span>`}
       </div>
       ${s.kind === 'bool' && control}
     </div>`;
@@ -1197,24 +1244,25 @@ function SettingsView({ notify, update, onCheckUpdates, server, version }) {
 
   return html`<div class="stack">
     <div class="stack-tight">
-      <h1>Settings</h1>
-      <span class="muted">Saved to <span class="mono">${data.path}</span>. Options given on the command line (such as --sidecar) still apply to this run.</span>
-      <div class="row-wrap"><span class="muted">This is lyrembed ${update ? update.current : version}.</span>
+      <h1>${tr('Settings')}</h1>
+      <span class="muted">${tr('Saved to {file}. Options given on the command line (such as --sidecar) still apply to this run.',
+        { file: html`<span class="mono">${data.path}</span>` })}</span>
+      <div class="row-wrap"><span class="muted">${tr('This is lyrembed {version}.', { version: update ? update.current : version })}</span>
         ${server
-          ? html`<span class="muted">It runs as a server: it is updated with a new image.</span>`
+          ? html`<span class="muted">${tr('It runs as a server: it is updated with a new image.')}</span>`
           : html`<button class="btn btn-small" disabled=${!!(update && ['checking', 'installing'].includes(update.state))}
-          onClick=${onCheckUpdates}><${Icon} name="refresh" /> ${update && update.state === 'checking' && !update.quiet ? 'Looking…' : 'Check for updates'}</button>`}</div>
+          onClick=${onCheckUpdates}><${Icon} name="refresh" /> ${update && update.state === 'checking' && !update.quiet ? tr('Looking…') : tr('Check for updates')}</button>`}</div>
     </div>
-    ${data.groups.map((g, i) => (i < 2
+    ${data.groups.map((g, i) => (i < 3
       ? html`<section class="group" key=${g.name}><h2>${g.name}</h2><div class="card">${g.settings.map(field)}</div></section>`
       : html`<details class="card" key=${g.name}><summary><h2>${g.name}</h2></summary>${g.settings.map(field)}</details>`))}
     <${AliasEditor} notify=${notify} />
     <div class="card pad bar save-bar">
-      <span class="grow">${changes.length ? `${changes.length} unsaved change${changes.length === 1 ? '' : 's'}` : 'No unsaved changes'}
-        ${Object.keys(problems).length > 0 && html`<span style=${{ color: 'var(--bad)' }}> · fix the marked fields first</span>`}</span>
+      <span class="grow">${changes.length ? trn('{n} unsaved change', '{n} unsaved changes', changes.length) : tr('No unsaved changes')}
+        ${Object.keys(problems).length > 0 && html`<span style=${{ color: 'var(--bad)' }}> · ${tr('fix the marked fields first')}</span>`}</span>
       ${error && html`<span class="note note-error small">${error}</span>`}
-      <button class="btn" disabled=${!Object.keys(edits).length} onClick=${() => setEdits({})}><${Icon} name="undo" /> Undo changes</button>
-      <button class="btn btn-primary" disabled=${!changes.length || Object.keys(problems).length > 0 || saving} onClick=${save}><${Icon} name="save" /> Save settings</button>
+      <button class="btn" disabled=${!Object.keys(edits).length} onClick=${() => setEdits({})}><${Icon} name="undo" /> ${tr('Undo changes')}</button>
+      <button class="btn btn-primary" disabled=${!changes.length || Object.keys(problems).length > 0 || saving} onClick=${save}><${Icon} name="save" /> ${tr('Save settings')}</button>
     </div>
   </div>`;
 }
@@ -1243,27 +1291,27 @@ function AliasEditor({ notify }) {
       const d = await api('/aliases', { groups });
       setData(d);
       setDraft(asText(d.user));
-      notify('Artist aliases saved.');
+      notify(tr('Artist aliases saved.'));
     } catch (err) {
       setError(err.message);
     }
   };
 
   return html`<section class="group">
-    <h2>Artist aliases</h2>
+    <h2>${tr('Artist aliases')}</h2>
     <div class="card pad stack">
-    <span class="muted small">Names that mean the same artist, so a search for one finds the others, for example
-      “Hoshino Gen = 星野源”. Your groups are added to the built-in ones; a group sharing a name with one is merged into it.</span>
-    <label for="aliases" class="small"><b>Your groups</b>, one per line, names separated by “=”</label>
+    <span class="muted small">${tr('Names that mean the same artist, so a search for one finds the others, for example “Hoshino Gen = 星野源”. '
+      + 'Your groups are added to the built-in ones; a group sharing a name with one is merged into it.')}</span>
+    <label for="aliases" class="small">${tr('{label}, one per line, names separated by “=”', { label: html`<b>${tr('Your groups')}</b>` })}</label>
     <textarea id="aliases" class="mono" rows=${Math.max(3, groups.length + 1)} value=${draft} onInput=${(e) => setDraft(e.target.value)}></textarea>
-    ${lonely && html`<span class="small" style=${{ color: 'var(--bad)' }}>“${lonely[0]}” needs at least one other name.</span>`}
+    ${lonely && html`<span class="small" style=${{ color: 'var(--bad)' }}>${tr('“{name}” needs at least one other name.', { name: lonely[0] })}</span>`}
     ${error && html`<p class="note note-error small">${error}</p>`}
-    <div><button class="btn" disabled=${!changed || !!lonely} onClick=${save}><${Icon} name="save" /> Save aliases</button></div>
+    <div><button class="btn" disabled=${!changed || !!lonely} onClick=${save}><${Icon} name="save" /> ${tr('Save aliases')}</button></div>
     <details>
-      <summary class="small">${data.builtin.length} built-in groups</summary>
+      <summary class="small">${trn('{n} built-in group', '{n} built-in groups', data.builtin.length)}</summary>
       <div class="stack-tight" style=${{ marginTop: '10px' }}>
-        <label class="sr" for="alias-filter">Filter</label>
-        <input id="alias-filter" type="text" placeholder="Filter by name" value=${filter} onInput=${(e) => setFilter(e.target.value)} />
+        <label class="sr" for="alias-filter">${tr('Filter')}</label>
+        <input id="alias-filter" type="text" placeholder=${tr('Filter by name')} value=${filter} onInput=${(e) => setFilter(e.target.value)} />
         <div class="alias-list small">${shown.map((g) => html`<div>${g.join(' = ')}</div>`)}</div>
       </div>
     </details>
@@ -1272,7 +1320,7 @@ function AliasEditor({ notify }) {
 }
 
 // --- editing ----------------------------------------------------------------------------
-const EMBEDDED = 'Embedded';
+const EMBEDDED = tr('Embedded');
 
 // Where the lyrics in the editor came from: the file, a search result
 // (one of *versions*), or typed in.
@@ -1344,7 +1392,7 @@ function Editor({ track, initial, source, versions, chosen, dirty, onBack, onNex
   const toggle = () => {
     const a = audio.current;
     if (!a) return;
-    if (a.paused) a.play().catch((err) => setAudioError(`The browser could not play this file: ${err.message}`));
+    if (a.paused) a.play().catch((err) => setAudioError(tr('The browser could not play this file: {error}', { error: err.message })));
     else a.pause();
   };
   const seek = (target) => {
@@ -1379,7 +1427,7 @@ function Editor({ track, initial, source, versions, chosen, dirty, onBack, onNex
   const switchVersion = (number) => {
     const version = versions.find((v) => v.number === Number(number));
     if (!version) return;
-    if ((text !== origin.text || shift) && !confirm(`Replace your changes with version ${version.number}?`)) return;
+    if ((text !== origin.text || shift) && !confirm(tr('Replace your changes with version {number}?', { number: version.number }))) return;
     setOrigin(originOf('', version));
     setText(version.text);
     setShift(0);
@@ -1418,43 +1466,43 @@ function Editor({ track, initial, source, versions, chosen, dirty, onBack, onNex
   return html`<div class="stack">
     <div class="spread" style=${{ alignItems: 'center' }}>
       <div class="row-wrap" style=${{ minWidth: 0 }}>
-        <button class="btn" onClick=${onBack} aria-label="Back to the track"><${Icon} name="left" /> Back</button>
+        <button class="btn" onClick=${onBack} aria-label=${tr('Back to the track')}><${Icon} name="left" /> ${tr('Back')}</button>
         <div class="stack-tight" style=${{ minWidth: 0 }}>
           <h1>${track.title || track.file}</h1>
           <span class="row-wrap">
             <span class=${'badge ' + (origin.provider ? 'p-' + origin.provider : 'b-incomplete')}>${origin.label}</span>
-            <span class=${'badge ' + (sync ? 'b-sync' : 'b-plain')}>${sync ? 'SYNC' : 'PLAIN'}</span>
+            <span class=${'badge ' + (sync ? 'b-sync' : 'b-plain')}>${sync ? tr('SYNC') : tr('PLAIN')}</span>
             <${ScriptBadge} script=${info && info.script} />
-            ${origin.url && html`<a href=${origin.url} target="_blank" rel="noopener noreferrer" class="small">The lyrics' page at ${origin.label}</a>`}
+            ${origin.url && html`<a href=${origin.url} target="_blank" rel="noopener noreferrer" class="small">${tr("The lyrics' page at {site}", { site: origin.label })}</a>`}
           </span>
         </div>
       </div>
       ${versions && versions.length > 1 && html`<label class="row-wrap small">
-        <span class="muted">Version</span>
+        <span class="muted">${tr('Version')}</span>
         <select value=${origin.number ?? ''} onChange=${(e) => switchVersion(e.target.value)}>
-          ${origin.number === null && html`<option value="">Edited text</option>`}
-          ${versions.map((v) => html`<option value=${v.number}>${v.number}. ${v.providerName} · ${v.synced ? 'synced' : 'plain'} · ${lengthLabel(v)} · ${v.title}</option>`)}
+          ${origin.number === null && html`<option value="">${tr('Edited text')}</option>`}
+          ${versions.map((v) => html`<option value=${v.number}>${v.number}. ${v.providerName} · ${v.synced ? tr('synced') : tr('plain')} · ${lengthLabel(v)} · ${v.title}</option>`)}
         </select>
       </label>`}
     </div>
 
     <div class="card pad player">
-      ${!playback && !audioError && html`<span class="muted small">Getting the track ready…</span>`}
+      ${!playback && !audioError && html`<span class="muted small">${tr('Getting the track ready…')}</span>`}
       ${canPlay && html`
         <audio ref=${audio} src=${`${API}/tracks/${track.index}/audio`} preload="metadata"
           onPlay=${() => setPlaying(true)} onPause=${() => setPlaying(false)} onEnded=${() => setPlaying(false)}
           onLoadedMetadata=${(e) => setDuration(e.target.duration)}
           onTimeUpdate=${(e) => { if (e.target.paused) setPos(e.target.currentTime); }}
-          onError=${() => setAudioError('The browser could not play this file.')}></audio>
-        <button class="btn btn-primary play" onClick=${toggle} aria-label=${playing ? 'Pause' : 'Play'}>
+          onError=${() => setAudioError(tr('The browser could not play this file.'))}></audio>
+        <button class="btn btn-primary play" onClick=${toggle} aria-label=${playing ? tr('Pause') : tr('Play')}>
           ${playing
             ? html`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>`
             : html`<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15a1 1 0 0 0 1.5.86l12-7.5a1 1 0 0 0 0-1.72l-12-7.5A1 1 0 0 0 7 4.5Z"></path></svg>`}
         </button>
-        <button class="btn btn-small" onClick=${() => seek(pos - 5)} aria-label="Back 5 seconds">−5 s</button>
-        <button class="btn btn-small" onClick=${() => seek(pos + 5)} aria-label="Forward 5 seconds">+5 s</button>
+        <button class="btn btn-small" onClick=${() => seek(pos - 5)} aria-label=${tr('Back 5 seconds')}>−5 s</button>
+        <button class="btn btn-small" onClick=${() => seek(pos + 5)} aria-label=${tr('Forward 5 seconds')}>+5 s</button>
         <span class="mono small" style=${{ minWidth: '110px' }}>${fmtClock(pos)} / ${fmtClock(duration)}</span>
-        <label class="sr" for="seek">Position</label>
+        <label class="sr" for="seek">${tr('Position')}</label>
         <input id="seek" type="range" min="0" max=${duration || 0} step="0.1" value=${pos}
           onInput=${(e) => seek(Number(e.target.value))} style=${{ flex: '1 1 220px', minWidth: '140px' }} />
       `}
@@ -1474,59 +1522,62 @@ function Editor({ track, initial, source, versions, chosen, dirty, onBack, onNex
                 <span class=${l.text.trim() ? 'words' : 'words muted'}>${l.text.trim() || '♪'}</span>
               </button>
               <button class="btn btn-small" disabled=${!canPlay} onClick=${() => stamp(l.n)}
-                title="Start this line at the current position" aria-label="Start this line at the current position">Now</button>
+                title=${tr('Start this line at the current position')} aria-label=${tr('Start this line at the current position')}>${tr('Now')}</button>
             </div>`;
           })}
-          ${!parsed.lines.some((l) => !l.meta && l.text.trim()) && html`<p class="muted" style=${{ padding: '12px' }}>No lyrics yet: switch to text to type or paste them.</p>`}
+          ${!parsed.lines.some((l) => !l.meta && l.text.trim()) && html`<p class="muted" style=${{ padding: '12px' }}>${tr('No lyrics yet: switch to text to type or paste them.')}</p>`}
         </div>`}
         ${mode === 'text' && html`<div>
-          <label class="sr" for="lyrics">Lyrics</label>
+          <label class="sr" for="lyrics">${tr('Lyrics')}</label>
           <textarea id="lyrics" class="editor mono" spellcheck="false" value=${text}
-            placeholder="Paste or type the lyrics. Lines like [01:23.45] make them synced."
+            placeholder=${tr('Paste or type the lyrics. Lines like [01:23.45] make them synced.')}
             onInput=${(e) => setText(e.target.value)}></textarea>
         </div>`}
       </div>
 
       <aside class="side tools stack">
         <div class="card pad stack-tight">
-          <span class="label">Timing</span>
+          <span class="label">${tr('Timing')}</span>
           <div class="row-wrap">
             ${[-250, -50].map((d) => html`<button class="btn btn-small" disabled=${!timed} onClick=${() => setShift(shift + d)}>${'−' + Math.abs(d)}</button>`)}
             <span class="mono shift">${(shift > 0 ? '+' : shift < 0 ? '−' : '±') + Math.abs(shift)} ms</span>
             ${[50, 250].map((d) => html`<button class="btn btn-small" disabled=${!timed} onClick=${() => setShift(shift + d)}>+${d}</button>`)}
           </div>
-          <span class="muted small">Moves all lines; negative is earlier. To fix one line, press <b>Now</b> on it while it should start.</span>
-          ${parsed.offset !== 0 && html`<span class="muted small">The lyrics carry an [offset:${parsed.offset}] tag, already counted in the times shown. A timing change writes it into the timestamps.</span>`}
-          <div><button class="btn btn-small" disabled=${!shift} onClick=${() => setShift(0)}><${Icon} name="undo" size=${14} /> Reset timing</button></div>
+          <span class="muted small">${tr('Moves all lines; negative is earlier. To fix one line, press {button} on it when it should start.',
+            { button: html`<b>${tr('Now')}</b>` })}</span>
+          ${parsed.offset !== 0 && html`<span class="muted small">${tr('The lyrics carry an {tag} tag, already counted in the times shown. A timing change writes it into the timestamps.',
+            { tag: `[offset:${parsed.offset}]` })}</span>`}
+          <div><button class="btn btn-small" disabled=${!shift} onClick=${() => setShift(0)}><${Icon} name="undo" size=${14} /> ${tr('Reset timing')}</button></div>
         </div>
         <div class="card pad stack-tight">
-          <span class="label">Text</span>
+          <span class="label">${tr('Text')}</span>
           <div class="row-wrap">
-            <button class="btn btn-small" disabled=${!text.trim()} onClick=${() => setRomanizing(!romanizing)}><${Icon} name="type" size=${14} /> Romanize…</button>
+            <button class="btn btn-small" disabled=${!text.trim()} onClick=${() => setRomanizing(!romanizing)}><${Icon} name="type" size=${14} /> ${tr('Romanize…')}</button>
             ${mode === 'lines'
-              ? html`<button class="btn btn-small" onClick=${toText}><${Icon} name="pencil" size=${14} /> Edit as text</button>`
-              : html`<button class="btn btn-small" onClick=${() => setMode('lines')}><${Icon} name="list" size=${14} /> Back to the lines</button>`}
+              ? html`<button class="btn btn-small" onClick=${toText}><${Icon} name="pencil" size=${14} /> ${tr('Edit as text')}</button>`
+              : html`<button class="btn btn-small" onClick=${() => setMode('lines')}><${Icon} name="list" size=${14} /> ${tr('Back to the lines')}</button>`}
           </div>
           ${romanizing && html`<${Romanizer} text=${text} onDone=${(result) => { setText(result); setRomanizing(false); }}
             onCancel=${() => setRomanizing(false)} />`}
         </div>
         ${!timed && text.trim() && html`<div class="card pad stack-tight">
-          <span class="label">Plain lyrics</span>
-          <span class="small">No timestamps yet. Play the track and press <b>Now</b> (or N) on each line as it starts to make them synced.</span>
+          <span class="label">${tr('Plain lyrics')}</span>
+          <span class="small">${tr('No timestamps yet. Play the track and press {button} (or N) on each line as it starts to make them synced.',
+            { button: html`<b>${tr('Now')}</b>` })}</span>
         </div>`}
-        ${mode === 'lines' && canPlay && html`<p class="muted small">Keys: Space plays and pauses, ← and → jump 5 s, N starts the chosen line now.</p>`}
+        ${mode === 'lines' && canPlay && html`<p class="muted small">${tr('Keys: Space plays and pauses, ← and → jump 5 s, N starts the chosen line now.')}</p>`}
       </aside>
     </div>
 
     <div class="card pad bar">
       <div class="grow stack-tight">
-        <b>${unsaved ? (origin.label === EMBEDDED ? 'Unsaved changes' : 'Not saved yet') : 'No changes'}</b>
-        <span class="muted small">${unsaved ? 'Nothing is written to the file until you save. Ctrl+S saves.' : 'This is what the file has.'}</span>
+        <b>${unsaved ? (origin.label === EMBEDDED ? tr('Unsaved changes') : tr('Not saved yet')) : tr('No changes')}</b>
+        <span class="muted small">${unsaved ? tr('Nothing is written to the file until you save. Ctrl+S saves.') : tr('This is what the file has.')}</span>
       </div>
-      <button class="btn" disabled=${(text === origin.text && !shift) || saving} onClick=${() => { setText(origin.text); setShift(0); }}><${Icon} name="undo" /> Undo changes</button>
-      <button class="btn" disabled=${!final.trim() || !unsaved || saving} onClick=${() => save(false)}><${Icon} name="save" /> Save</button>
+      <button class="btn" disabled=${(text === origin.text && !shift) || saving} onClick=${() => { setText(origin.text); setShift(0); }}><${Icon} name="undo" /> ${tr('Undo changes')}</button>
+      <button class="btn" disabled=${!final.trim() || !unsaved || saving} onClick=${() => save(false)}><${Icon} name="save" /> ${tr('Save')}</button>
       <button class="btn btn-primary" disabled=${!final.trim() || saving} onClick=${() => (unsaved ? save(true) : onNext())}>
-        <${Icon} name=${unsaved ? 'save' : 'right'} /> ${unsaved ? 'Save and go to the next track' : 'Next track'}</button>
+        <${Icon} name=${unsaved ? 'save' : 'right'} /> ${unsaved ? tr('Save and go to the next track') : tr('Next track')}</button>
     </div>
   </div>`;
 }
@@ -1555,7 +1606,7 @@ function Romanizer({ text, onDone, onCancel }) {
     setError('');
     try {
       const result = await api('/romanize', { lyrics: text, key, hanDefault: han, keepOriginal: below });
-      if (result.lyrics === text) setError('Nothing changed: the lyrics have nothing this romanization converts.');
+      if (result.lyrics === text) setError(tr('Nothing changed: the lyrics have nothing this romanization converts.'));
       else onDone(result.lyrics);
     } catch (err) {
       setError(err.message);
@@ -1564,25 +1615,25 @@ function Romanizer({ text, onDone, onCancel }) {
     }
   };
 
-  if (!choices) return error ? html`<p class="note note-warn small">${error}</p>` : html`<p class="muted small">Loading…</p>`;
+  if (!choices) return error ? html`<p class="note note-warn small">${error}</p>` : html`<p class="muted small">${tr('Loading…')}</p>`;
   return html`<div class="stack-tight romanizer">
     ${choices.options.map((o) => html`<label class=${'check' + (o.available ? '' : ' muted')}>
       <input type="radio" name="roman" disabled=${!o.available} checked=${key === o.key} onChange=${() => setKey(o.key)} />
-      <span>${o.label}${o.key === choices.detected ? html` <b>(detected)</b>` : ''}${!o.available ? html`<br /><span class="small">Needs: pip install ${o.package}</span>` : ''}</span>
+      <span>${o.label}${o.key === choices.detected ? html` <b>${tr('(detected)')}</b>` : ''}${!o.available ? html`<br /><span class="small">${tr('Needs: {command}', { command: `pip install ${o.package}` })}</span>` : ''}</span>
     </label>`)}
     ${key === 'mixed' && html`<div class="stack-tight">
-      <span class="small"><b>Han characters</b> that nothing else decides:</span>
-      <label class="check"><input type="radio" name="han" checked=${han === 'zh'} onChange=${() => setHan('zh')} /><span>Mandarin → Pīnyīn</span></label>
-      ${choices.options.some((o) => o.key === 'yue' && o.available) && html`<label class="check"><input type="radio" name="han" checked=${han === 'yue'} onChange=${() => setHan('yue')} /><span>Cantonese → Jyutping</span></label>`}
-      <label class="check"><input type="radio" name="han" checked=${han === 'ja'} onChange=${() => setHan('ja')} /><span>Japanese → Rōmaji</span></label>
+      <span class="small">${tr('{label} that nothing else decides:', { label: html`<b>${tr('Han characters')}</b>` })}</span>
+      <label class="check"><input type="radio" name="han" checked=${han === 'zh'} onChange=${() => setHan('zh')} /><span>${tr('Mandarin → Pīnyīn')}</span></label>
+      ${choices.options.some((o) => o.key === 'yue' && o.available) && html`<label class="check"><input type="radio" name="han" checked=${han === 'yue'} onChange=${() => setHan('yue')} /><span>${tr('Cantonese → Jyutping')}</span></label>`}
+      <label class="check"><input type="radio" name="han" checked=${han === 'ja'} onChange=${() => setHan('ja')} /><span>${tr('Japanese → Rōmaji')}</span></label>
     </div>`}
-    <span class="small"><b>Layout</b></span>
-    <label class="check"><input type="radio" name="layout" checked=${!below} onChange=${() => setBelow(false)} /><span>Replace the original</span></label>
-    <label class="check"><input type="radio" name="layout" checked=${below} onChange=${() => setBelow(true)} /><span>Keep the original, romanized line below</span></label>
+    <span class="small"><b>${tr('Layout')}</b></span>
+    <label class="check"><input type="radio" name="layout" checked=${!below} onChange=${() => setBelow(false)} /><span>${tr('Replace the original')}</span></label>
+    <label class="check"><input type="radio" name="layout" checked=${below} onChange=${() => setBelow(true)} /><span>${tr('Keep the original, romanized line below')}</span></label>
     ${error && html`<p class="note note-warn small">${error}</p>`}
     <div class="row-wrap">
-      <button class="btn btn-primary btn-small" disabled=${!key || busy} onClick=${apply}>${busy ? 'Converting…' : 'Apply'}</button>
-      <button class="btn btn-small" onClick=${onCancel}>Cancel</button>
+      <button class="btn btn-primary btn-small" disabled=${!key || busy} onClick=${apply}>${busy ? tr('Converting…') : tr('Apply')}</button>
+      <button class="btn btn-small" onClick=${onCancel}>${tr('Cancel')}</button>
     </div>
   </div>`;
 }

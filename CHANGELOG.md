@@ -4,6 +4,29 @@ All notable changes to lyrembed are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **lyrembed speaks German**: the page, the login page of server mode, the messages in the terminal
+  and the app-menu entry (run `lyrembed --install` again to update the entry). It follows the
+  system's language, in server mode each browser's.
+- **The setting Language** (`language`) chooses English or German instead; the page changes at once.
+- The network API's messages come in the language a request names in `Accept-Language`, else in
+  English. `romanize --stdio` and D-Bus answer in English as before.
+
+### Changed
+
+- A decimal number in the settings may be written with a comma when the page isn't in English.
+- Clearer messages about folders that are missing or hold too many files.
+
+### Fixed
+
+- The steps in the header no longer lie under **Import a CD** and **Bulk actions** in windows less
+  than about 1150 px wide.
+- Notices about a provider that limits requests no longer mention a key of the former terminal
+  menus.
+
 ## [1.3.0] — 2026-12-06
 
 ### Added

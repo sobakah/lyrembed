@@ -19,6 +19,7 @@ from pathlib import Path
 import requests
 
 from . import config, providers, tagging, text
+from .i18n import tr, trn
 from .providers import Candidate, SearchReport
 from .tagging import MetadataCache, TaggingError, TrackMeta
 
@@ -110,26 +111,27 @@ def check_music_directory(resolved: Path) -> tuple[list[Path] | None, DirectoryP
     home = Path.home().resolve()
     if resolved == home or resolved in home.parents or resolved == Path(resolved.anchor):
         return None, DirectoryProblem(
-            f"'{resolved}' is the home folder, a folder above it or a drive's root.\n"
-            "To prevent unintended large-scale scans, please select a specific music folder."
+            tr("'{folder}' is the home folder, a folder above it or a drive's root.\n"
+               "To prevent unintended large-scale scans, please select a specific music folder.", folder=resolved)
         )
     if resolved.is_dir():
         files, err = find_music_files(resolved)
         if err == "TOO_MANY_FILES":
             return None, DirectoryProblem(
-                f"⚠️  Found more than {max_file_count()} music files in '{resolved}'.\n"
-                "Search scope is too broad. Please specify an artist or album directory, "
-                "or raise the limit with --max-files."
+                tr("⚠️  Found more than {limit} music files in '{folder}'.\n"
+                   "Please choose an artist's or album's folder, or raise the limit "
+                   "(the setting max_file_count, or --max-files).", limit=max_file_count(), folder=resolved)
             )
         if files:
             return files, None
         return None, DirectoryProblem(
-            f"No supported music files found in '{resolved}' "
-            f"(max depth: {max_search_depth()} directory levels)."
+            trn("No supported music files found in '{folder}' (searched {n} folder level deep).",
+                "No supported music files found in '{folder}' (searched {n} folder levels deep).",
+                max_search_depth(), folder=resolved)
         )
     if not resolved.exists():
-        return None, DirectoryProblem(f"Path does not exist: {resolved}", severe=True)
-    return None, DirectoryProblem(f"Path is not a directory: {resolved}", severe=True)
+        return None, DirectoryProblem(tr("There is no folder {folder}.", folder=resolved), severe=True)
+    return None, DirectoryProblem(tr("{path} is not a folder.", path=resolved), severe=True)
 
 
 def music_folder() -> Path:
@@ -168,8 +170,8 @@ def write_lyrics(path: Path, lyrics: str) -> list[str]:
         warnings.append(str(exc))
     stale = tagging.stale_sidecar(path)
     if stale is not None:
-        warnings.append(f"'{stale.name}' was not updated; players that prefer sidecar files "
-                        f"will keep showing it (--sidecar keeps it in sync).")
+        warnings.append(tr("'{file}' was not updated; players that prefer sidecar files will keep showing it "
+                           "(the setting write_sidecar_lrc, or --sidecar, keeps it in sync).", file=stale.name))
     return warnings
 
 
@@ -202,20 +204,21 @@ def backup_lyrics(backup_root: Path, base_dir: Path, path: Path, lyrics: str) ->
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(lyrics, encoding="utf-8")
     except OSError as exc:
-        raise TaggingError(f"Could not back up the existing lyrics to '{target}': {exc}") from exc
+        raise TaggingError(tr("Could not back up the existing lyrics to '{file}': {error}",
+                              file=target, error=exc)) from exc
     return target
 
 
 # --- searching ---------------------------------------------------------------
 def describe_candidate(index: int, cand: Candidate) -> str:
     artist = f"{cand.artist} - " if cand.artist else ""
-    tags = ["synced" if cand.synced else "plain"]
+    tags = [tr("synced") if cand.synced else tr("plain")]
     if cand.exact:
-        tags.append("exact")
+        tags.append(tr("exact"))
     if cand.unverified:
-        tags.append("unverified")
+        tags.append(tr("unverified"))
     if cand.duration_checked:
-        tags.append("duration OK" if not cand.diff else f"±{cand.diff}s")
+        tags.append(tr("duration OK") if not cand.diff else f"±{cand.diff}s")
     return f"#{index} {artist}{cand.title} [{cand.provider}, {', '.join(tags)}]"
 
 
@@ -235,12 +238,12 @@ def fallback_sources(report: SearchReport, artist: str) -> list[str]:
     found no synced lyrics, phrased to follow "also searched"."""
     sources = []
     if report.alias_fallback:
-        sources.append("as " + ", ".join(text.get_artist_aliases(text.clean_tag(artist) or artist)))
+        sources.append(tr("as {names}", names=", ".join(text.get_artist_aliases(text.clean_tag(artist) or artist))))
     if report.megalobiz_fallback:
-        sources.append("on Megalobiz")
+        sources.append(tr("on Megalobiz"))
     if report.scraper_fallback:
-        sources.append("via syncedlyrics ("
-                       + ", ".join(config.get("api", "syncedlyrics_providers") or ["all sources"]) + ")")
+        sources.append(tr("via syncedlyrics ({sources})", sources=", ".join(
+            config.get("api", "syncedlyrics_providers") or [tr("all sources")])))
     return sources
 
 
@@ -251,14 +254,14 @@ def instrumental_hint(meta: TrackMeta) -> tuple[str | None, str | None]:
     lookup is the problem, not an error, since the search can go ahead."""
     marker = text.instrumental_marker(meta.title)
     if marker:
-        return f"the title says '{marker}'", None
+        return tr("the title says '{marker}'", marker=marker), None
     if meta.language.lower() == "zxx":
-        return "the language tag is 'zxx' (no lyrics)", None
+        return tr("the language tag is 'zxx' (no lyrics)"), None
     if providers.is_musicbrainz_id(meta.recording_id) and config.get("api", "enable_musicbrainz", False):
         try:
             verdict = providers.musicbrainz_instrumental(meta.recording_id)
         except (requests.RequestException, ValueError) as exc:
-            return None, f"MusicBrainz lookup failed: {exc}"
+            return None, tr("MusicBrainz lookup failed: {error}", error=exc)
         if verdict:
             return f"MusicBrainz: {verdict}", None
     return None, None
@@ -283,15 +286,40 @@ def find_automatic(meta: TrackMeta) -> tuple[SearchReport, Candidate | None]:
     return report, providers.pick_automatic(report, meta.duration)
 
 
-def _not_installed(packages: list[str]) -> str:
-    names = " and ".join(f"'{name}'" for name in packages)
-    return f"{names} {'is' if len(packages) == 1 else 'are'} not installed"
+class Unromanized(str):
+    """Why lyrics were left alone, in the language in use; *missing* when only
+    a package is missing for them, *unneeded* when they have nothing to
+    romanize (any more). Code asks these, never the words."""
+
+    missing = False
+    unneeded = False
 
 
-def _nothing_to_romanize(lyrics: str) -> str:
+def _unneeded(reason: str) -> Unromanized:
+    why = Unromanized(reason)
+    why.unneeded = True
+    return why
+
+
+def _not_installed(packages: list[str]) -> Unromanized:
+    why = Unromanized(trn("{names} is not installed", "{names} are not installed", len(packages),
+                          names=_listed([f"'{name}'" for name in packages])))
+    why.missing = True
+    return why
+
+
+def _listed(names: list[str]) -> str:
+    """"a", "a and b", "a, b and c"."""
+    if len(names) < 2:
+        return "".join(names)
+    return tr("{names} and {last}", names=", ".join(names[:-1]), last=names[-1])
+
+
+def _nothing_to_romanize(lyrics: str) -> Unromanized:
     """Why lyrics that are not Latin get no romanization."""
-    scripts = text.unromanized_scripts(lyrics)
-    return f"no romanizer for {' and '.join(scripts)}" if scripts else "no script to romanize"
+    scripts = [tr(name) for name in text.unromanized_scripts(lyrics)]
+    return Unromanized(tr("no romanizer for {scripts}", scripts=_listed(scripts)) if scripts
+                       else tr("no script to romanize"))
 
 
 def auto_romanize(lyrics: str) -> tuple[str | None, str]:
@@ -303,7 +331,7 @@ def auto_romanize(lyrics: str) -> tuple[str | None, str]:
     "below" layout an existing romanization is recognised.
     """
     if text.script_label(lyrics) == "latin":
-        return None, "already Latin"
+        return None, _unneeded(tr("already Latin"))
     key = text.detect_script(lyrics)
     if key not in text.ROMANIZERS:
         return None, _nothing_to_romanize(lyrics)
@@ -314,7 +342,7 @@ def auto_romanize(lyrics: str) -> tuple[str | None, str]:
     below = str(config.get("settings", "romanization_layout", "replace")).lower() == "below"
     result = text.romanize_lyrics(lyrics, key, keep_original=below)
     if result == lyrics:
-        return None, "already romanized"
+        return None, _unneeded(tr("already romanized"))
     return result, ""
 
 
@@ -334,7 +362,7 @@ def romanize_for_display(lyrics: str, han_hint: str | None = None) -> tuple[str 
     """
     lyrics = text.unix_newlines(lyrics)
     if text.script_label(lyrics) == "latin":
-        return None, None, "already Latin"
+        return None, None, _unneeded(tr("already Latin"))
     key = text.detect_script(lyrics, han_hint)
     if key not in text.ROMANIZERS:
         return None, None, _nothing_to_romanize(lyrics)
@@ -346,7 +374,7 @@ def romanize_for_display(lyrics: str, han_hint: str | None = None) -> tuple[str 
     han_default = han_hint if han_hint in text.HAN_HINTS else "zh"
     result = text.romanize_lyrics(lyrics, key, han_default, keep_original=True)
     if result == lyrics:
-        return None, key, "already romanized"
+        return None, key, _unneeded(tr("already romanized"))
     return result, key, ""
 
 
@@ -357,7 +385,10 @@ class Searching:
     says what it is ("searching", "asking MusicBrainz")."""
 
     prefix: str
-    activity: str = "searching"
+    activity: str = ""
+
+    def __post_init__(self) -> None:
+        self.activity = self.activity or tr("searching")
 
 
 @dataclass
@@ -395,11 +426,15 @@ class Outcome:
     # For summaries: "no-isrc" (an ISRC run: MusicBrainz knows the
     # recording but has no ISRC for it).
     kind: str = ""
+    # The message without its closing ", skipped.", for lists.
+    reason: str = ""
 
-    @property
-    def reason(self) -> str:
-        """The message without its closing ", skipped.", for lists."""
-        return re.sub(r",? ?skipped\.$", "", self.message).rstrip(". ")
+    def __post_init__(self) -> None:
+        self.reason = (self.reason or self.message).rstrip(". ")
+
+
+def _skipped(prefix: str, path: Path, reason: str, **kwargs) -> Outcome:
+    return Outcome(prefix, path, "skipped", tr("{reason}, skipped.", reason=reason), reason=reason, **kwargs)
 
 
 Step = Searching | Pause | Notice | Outcome
@@ -449,20 +484,23 @@ def batch(files: list[Path], base_dir: Path, cache: MetadataCache, overwrite: bo
         def outcome(result: str, message: str, **kwargs) -> Outcome:
             return Outcome(prefix, path, result, message, **kwargs)
 
+        def skipped(reason: str, **kwargs) -> Outcome:
+            return _skipped(prefix, path, reason, **kwargs)
+
         if meta.error:
-            yield outcome("failed", f"unreadable ({meta.error})")
+            yield outcome("failed", tr("unreadable ({error})", error=meta.error))
             continue
         if not meta.is_taggable:
-            yield outcome("skipped", "incomplete tags, skipped.", notable=True)
+            yield skipped(tr("incomplete tags"), notable=True)
             continue
         if meta.lyrics and not overwrite:
-            yield outcome("skipped", "already tagged, skipped.")
+            yield skipped(tr("already tagged"))
             continue
         hint, problem = instrumental_hint(meta)
         if problem:
             yield Notice(prefix, problem)
         if hint:
-            yield outcome("skipped", f"probably instrumental ({hint}), skipped.")
+            yield skipped(tr("probably instrumental ({reason})", reason=hint))
             continue
 
         # LRCLIB is a free community service: pace the requests rather than
@@ -492,10 +530,10 @@ def batch(files: list[Path], base_dir: Path, cache: MetadataCache, overwrite: bo
             limited = list(report.rate_limited)
 
         if candidate is None and report.instrumental:
-            yield outcome("skipped", f"instrumental according to {report.instrumental_summary()}, skipped.")
+            yield skipped(tr("instrumental according to {providers}", providers=report.instrumental_summary()))
             continue
         if candidate is None:
-            reason = "no confident match"
+            reason = tr("no confident match")
             if report.has_errors:
                 notes = "; ".join(f"{p}: {', '.join(m)}" for p, m in report.errors.items() if m)
                 reason = f"{reason} ({notes})"
@@ -509,23 +547,24 @@ def batch(files: list[Path], base_dir: Path, cache: MetadataCache, overwrite: bo
             # romanized before) are embedded as they are without comment.
             romanized, reason = auto_romanize(lyrics)
             if romanized is not None:
-                lyrics, note = romanized, ", romanized"
-            elif reason not in ("already Latin", "already romanized"):
-                note = f" (not romanized: {reason})"
+                lyrics, note = romanized, tr(", romanized")
+            elif not getattr(reason, "unneeded", False):
+                note = tr(" (not romanized: {reason})", reason=reason)
         if dry_run:
-            yield outcome("planned", f"would apply {describe_candidate(position, candidate)}{note}.")
+            yield outcome("planned", tr("would apply {result}.",
+                                        result=describe_candidate(position, candidate) + note))
             continue
 
         backed_up = False
         if meta.lyrics:
             if backup_root is None:
-                yield outcome("failed", "has lyrics and no backup folder was given - not overwritten.")
+                yield outcome("failed", tr("has lyrics and no backup folder was given - not overwritten."))
                 continue
             try:
                 backup_lyrics(backup_root, base_dir, path, meta.lyrics)
             except TaggingError as exc:
                 # Never overwrite lyrics that could not be saved elsewhere.
-                yield outcome("failed", f"{exc} - not overwritten.")
+                yield outcome("failed", tr("{error} - not overwritten.", error=exc))
                 continue
             backed_up = True
 
@@ -535,7 +574,7 @@ def batch(files: list[Path], base_dir: Path, cache: MetadataCache, overwrite: bo
             yield outcome("failed", str(exc), backed_up=backed_up)
             continue
         cache.invalidate(path)
-        yield outcome("done", f"tagged with {describe_candidate(position, candidate)}{note}.",
+        yield outcome("done", tr("tagged with {result}.", result=describe_candidate(position, candidate) + note),
                       warnings=warnings, backed_up=backed_up)
 
 
@@ -561,11 +600,14 @@ def bulk(action: str, files: list[Path], base_dir: Path, cache: MetadataCache, b
         def outcome(result: str, message: str, **kwargs) -> Outcome:
             return Outcome(prefix, path, result, message, **kwargs)
 
+        def skipped(reason: str, **kwargs) -> Outcome:
+            return _skipped(prefix, path, reason, **kwargs)
+
         if meta.error:
-            yield outcome("failed", f"unreadable ({meta.error})")
+            yield outcome("failed", tr("unreadable ({error})", error=meta.error))
             continue
         if not meta.lyrics:
-            yield outcome("skipped", "no lyrics, skipped.")
+            yield skipped(tr("no lyrics"))
             continue
 
         if action == "sidecars":
@@ -573,15 +615,15 @@ def bulk(action: str, files: list[Path], base_dir: Path, cache: MetadataCache, b
             try:
                 existing = sidecar.read_text(encoding="utf-8") if sidecar.is_file() else None
             except OSError as exc:
-                yield outcome("failed", f"could not read '{sidecar.name}': {exc}")
+                yield outcome("failed", tr("could not read '{file}': {error}", file=sidecar.name, error=exc))
                 continue
             except UnicodeDecodeError:
                 # Its backup is kept as text, so it cannot be replaced safely.
-                yield outcome("failed", f"'{sidecar.name}' is not UTF-8 text; left alone. "
-                                        "Convert or remove it, then export again.")
+                yield outcome("failed", tr("'{file}' is not UTF-8 text; left alone. "
+                                           "Convert or remove it, then extract again.", file=sidecar.name))
                 continue
             if existing == meta.lyrics:
-                yield outcome("skipped", f"{sidecar.name} is up to date, skipped.")
+                yield skipped(tr("{file} is up to date", file=sidecar.name))
                 continue
             backed_up = False
             try:
@@ -592,20 +634,20 @@ def bulk(action: str, files: list[Path], base_dir: Path, cache: MetadataCache, b
             except TaggingError as exc:
                 yield outcome("failed", str(exc), backed_up=backed_up)
                 continue
-            yield outcome("done", f"wrote {sidecar.name}.", backed_up=backed_up)
+            yield outcome("done", tr("wrote {file}.", file=sidecar.name), backed_up=backed_up)
             continue
 
         new_lyrics = None
         if action == "romanize":
             new_lyrics, reason = auto_romanize(meta.lyrics)
             if new_lyrics is None:
-                yield outcome("skipped", f"{reason}, skipped.")
+                yield skipped(reason)
                 continue
 
         try:
             backup_lyrics(backup_root, base_dir, path, meta.lyrics)
         except TaggingError as exc:
-            yield outcome("failed", f"{exc} - left unchanged.")
+            yield outcome("failed", tr("{error} - left unchanged.", error=exc))
             continue
 
         warnings: list[str] = []
@@ -618,7 +660,7 @@ def bulk(action: str, files: list[Path], base_dir: Path, cache: MetadataCache, b
             yield outcome("failed", str(exc), backed_up=True)
             continue
         cache.invalidate(path)
-        yield outcome("done", "romanized." if action == "romanize" else "lyrics deleted.",
+        yield outcome("done", tr("romanized.") if action == "romanize" else tr("lyrics deleted."),
                       warnings=warnings, backed_up=True)
 
 
@@ -639,9 +681,9 @@ def _release_track(tracks: list[providers.ReleaseTrack], meta: TrackMeta
     discs = {track.disc for track in tracks}
     disc = meta.disc_number or (next(iter(discs)) if len(discs) == 1 else 0)
     if not disc:
-        return None, "no disc number, and the album has several discs"
+        return None, tr("no disc number, and the album has several discs")
     if not meta.track_number:
-        return None, "no track number"
+        return None, tr("no track number")
     # By its position on the disc (as Picard numbers) or the number printed
     # on the release (going on across discs); the title decides between them.
     numbered = [t for t in tracks if t.disc == disc and t.numbered(meta.track_number)]
@@ -649,9 +691,9 @@ def _release_track(tracks: list[providers.ReleaseTrack], meta: TrackMeta
         if text.matches_title(meta.title, track.title):
             return track, ""
     if numbered:
-        return None, (f"MusicBrainz's track {disc}-{meta.track_number} is '{numbered[0].title}', "
-                      "which does not fit this title")
-    return None, f"MusicBrainz's album has no track {disc}-{meta.track_number}"
+        return None, tr("MusicBrainz's track {track} is '{title}', which does not fit this title",
+                        track=f"{disc}-{meta.track_number}", title=numbered[0].title)
+    return None, tr("MusicBrainz's album has no track {track}", track=f"{disc}-{meta.track_number}")
 
 
 # MusicBrainz refusing (503): waits before asking again, longer each time,
@@ -668,10 +710,11 @@ def _patiently(prefix: str, ask):
         except providers.MusicBrainzBusy as exc:
             if pause is None:
                 raise providers.MusicBrainzBusy(
-                    f"{exc.reason.rstrip('. ') or 'no reason given'}; still refusing after waiting "
-                    f"{sum(_MB_BUSY_PAUSES) / 60:.0f} min") from exc
+                    tr("{reason}; still refusing after waiting {minutes} min",
+                       reason=exc.reason.rstrip(". ") or tr("no reason given"),
+                       minutes=f"{sum(_MB_BUSY_PAUSES) / 60:.0f}")) from exc
             yield Pause(prefix, max(pause, exc.wait), ["MusicBrainz"])
-            yield Searching(prefix, "asking MusicBrainz again")
+            yield Searching(prefix, tr("asking MusicBrainz again"))
 
 
 # A search for an album without a usable ID: how many of the best-scoring
@@ -765,12 +808,12 @@ def isrcs(files: list[Path], cache: MetadataCache, dry_run: bool) -> Iterator[St
     def release_tracks(prefix: str, release_id: str):
         """The release's tracks, None or the error (use with yield from)."""
         if release_id not in releases:
-            yield Searching(prefix, "asking MusicBrainz")
+            yield Searching(prefix, tr("asking MusicBrainz"))
             try:
                 releases[release_id] = yield from _patiently(
                     prefix, lambda: providers.musicbrainz_release(release_id))
             except (requests.RequestException, ValueError) as exc:
-                releases[release_id] = f"MusicBrainz lookup failed: {exc}"
+                releases[release_id] = tr("MusicBrainz lookup failed: {error}", error=exc)
         return releases[release_id]
 
     def search(prefix: str, meta: TrackMeta, release_group: str) -> Iterator[Step]:
@@ -782,14 +825,14 @@ def isrcs(files: list[Path], cache: MetadataCache, dry_run: bool) -> Iterator[St
         group = albums.get(_album_key(meta), [meta])
         result = searches[key] = _Search()
         if not release_group and not (meta.album and _album_artist(meta)):
-            result.reason = "no album and album artist to search MusicBrainz for"
+            result.reason = tr("no album and album artist to search MusicBrainz for")
             return
-        yield Searching(prefix, "searching MusicBrainz")
+        yield Searching(prefix, tr("searching MusicBrainz"))
         try:
             found = yield from _patiently(prefix, lambda: providers.musicbrainz_search_releases(
                 meta.album, _album_artist(meta), release_group))
         except (requests.RequestException, ValueError) as exc:
-            result.reason, result.failed = f"MusicBrainz search failed: {exc}", True
+            result.reason, result.failed = tr("MusicBrainz search failed: {error}", error=exc), True
             return
         candidates = [r for r in found if r.track_count >= len(group)][:_SEARCH_LOOKUPS]
         for candidate in candidates:
@@ -800,13 +843,23 @@ def isrcs(files: list[Path], cache: MetadataCache, dry_run: bool) -> Iterator[St
             matched = _fits_release(tracks or [], group)
             if matched:
                 result.release, result.tracks = candidate, matched
-                yield Notice(prefix, f"{len(group)} track{'' if len(group) == 1 else 's'} of "
-                                     f"'{meta.album}' found on MusicBrainz as {candidate.label}: {candidate.url}")
+                yield Notice(prefix, trn("{n} track of '{album}' found on MusicBrainz as {release}: {url}",
+                                         "{n} tracks of '{album}' found on MusicBrainz as {release}: {url}",
+                                         len(group), album=meta.album, release=candidate.label, url=candidate.url))
                 return
-        what = "the release group's releases" if release_group else \
-            f"'{meta.album}' by {_album_artist(meta)}"
-        result.reason = (f"no MusicBrainz release of {what} fits all {len(group)} of its tracks here"
-                         if candidates else f"MusicBrainz found no release of {what}")
+        names = {"album": meta.album, "artist": _album_artist(meta)}
+        if candidates and release_group:
+            result.reason = trn("no release of its release group on MusicBrainz fits its {n} track here",
+                                "no release of its release group on MusicBrainz fits all {n} of its tracks here",
+                                len(group))
+        elif candidates:
+            result.reason = trn("no MusicBrainz release of '{album}' by {artist} fits its {n} track here",
+                                "no MusicBrainz release of '{album}' by {artist} fits all {n} of its tracks here",
+                                len(group), **names)
+        elif release_group:
+            result.reason = tr("MusicBrainz found no release of its release group")
+        else:
+            result.reason = tr("MusicBrainz found no release of '{album}' by {artist}", **names)
 
     for index, path in enumerate(files, 1):
         meta = metas[path]
@@ -815,20 +868,23 @@ def isrcs(files: list[Path], cache: MetadataCache, dry_run: bool) -> Iterator[St
         def outcome(result: str, message: str, **kwargs) -> Outcome:
             return Outcome(prefix, path, result, message, **kwargs)
 
+        def skipped(reason: str, **kwargs) -> Outcome:
+            return _skipped(prefix, path, reason, **kwargs)
+
         if meta.error:
-            yield outcome("failed", f"unreadable ({meta.error})")
+            yield outcome("failed", tr("unreadable ({error})", error=meta.error))
             continue
         if meta.isrc:
-            yield outcome("skipped", f"has the ISRC {meta.isrc}, skipped.")
+            yield skipped(tr("has the ISRC {isrc}", isrc=meta.isrc))
             continue
 
         album = meta.album_id.lower()
         why_search = ""
         release_group = ""
         if not album:
-            why_search = "no MusicBrainz album ID"
+            why_search = tr("no MusicBrainz album ID")
         elif not providers.is_musicbrainz_id(album):
-            why_search = f"the MusicBrainz album ID '{meta.album_id}' is no valid ID"
+            why_search = tr("the MusicBrainz album ID '{id}' is no valid ID", id=meta.album_id)
         else:
             release = yield from release_tracks(prefix, album)
             if isinstance(release, str):
@@ -836,12 +892,12 @@ def isrcs(files: list[Path], cache: MetadataCache, dry_run: bool) -> Iterator[St
                 continue
             if release is None:
                 # Often a release group's ID: its releases are the candidates.
-                why_search = f"MusicBrainz has no release {album}"
+                why_search = tr("MusicBrainz has no release {id}", id=album)
                 release_group = album
             else:
                 track, reason = _release_track(release, meta)
                 if track is None:
-                    yield outcome("skipped", f"{reason}, skipped.", notable=True)
+                    yield skipped(reason, notable=True)
                     continue
 
         found_by = ""
@@ -850,18 +906,18 @@ def isrcs(files: list[Path], cache: MetadataCache, dry_run: bool) -> Iterator[St
             result = searches[(_album_key(meta), release_group)]
             track = result.tracks.get(path)
             if track is None:
-                yield outcome("failed" if result.failed else "skipped",
-                              f"{why_search}, and {result.reason or 'it did not fit the release found'}"
-                              f"{'' if result.failed else ', skipped'}.", notable=not result.failed)
+                reason = tr("{why}, and {reason}", why=why_search,
+                            reason=result.reason or tr("it did not fit the release found"))
+                yield outcome("failed", f"{reason}.") if result.failed else skipped(reason, notable=True)
                 continue
-            found_by = f" (album found by searching: {result.release.label})"
+            found_by = tr(" (album found by searching: {release})", release=result.release.label)
 
         if not track.isrcs:
-            yield outcome("skipped", f"MusicBrainz has no ISRC for this recording{found_by}, skipped.",
-                          kind="no-isrc")
+            yield skipped(tr("MusicBrainz has no ISRC for this recording") + found_by, kind="no-isrc")
             continue
         if dry_run:
-            yield outcome("planned", f"would add {_isrc_list(track.isrcs)}{found_by}.")
+            yield outcome("planned", trn("would add the ISRC {codes}.", "would add the ISRCs {codes}.",
+                                         len(track.isrcs), codes=", ".join(track.isrcs) + found_by))
             continue
         try:
             written = tagging.write_isrcs(path, track.isrcs)
@@ -870,7 +926,8 @@ def isrcs(files: list[Path], cache: MetadataCache, dry_run: bool) -> Iterator[St
             continue
         finally:
             cache.invalidate(path)
-        yield outcome("done", f"added {_isrc_list(written)}{found_by}.")
+        yield outcome("done", trn("added the ISRC {codes}.", "added the ISRCs {codes}.",
+                                  len(written), codes=", ".join(written) + found_by))
 
 
 @dataclass
@@ -914,7 +971,3 @@ def isrc_review(outcomes: list[Outcome], cache: MetadataCache) -> tuple[list[Rev
 
 def _album_key(meta: TrackMeta) -> tuple:
     return (meta.path.parent, meta.album.casefold(), _album_artist(meta).casefold())
-
-
-def _isrc_list(codes: list[str]) -> str:
-    return f"the ISRC{'' if len(codes) == 1 else 's'} {', '.join(codes)}"

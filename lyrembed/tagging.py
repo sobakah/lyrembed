@@ -16,6 +16,7 @@ from mutagen.oggopus import OggOpus
 from mutagen.oggvorbis import OggVorbis
 
 from . import config
+from .i18n import tr
 from .text import unix_newlines
 
 log = logging.getLogger(__name__)
@@ -120,7 +121,7 @@ def _open_audio(path: Path):
         return MP3(path, ID3=ID3)
     if ext == ".m4a":
         return MP4(path)
-    raise TaggingError(f"Unsupported file type: {ext}")
+    raise TaggingError(tr("Unsupported file type: {type}", type=ext))
 
 
 def _first(values) -> str:
@@ -263,7 +264,7 @@ def embedded_cover(path: Path) -> bytes | None:
             covers = (audio.tags or {}).get("covr") or []
             return bytes(covers[0]) if covers else None
     except (MutagenError, OSError) as exc:
-        raise TaggingError(f"Could not read the cover of '{path.name}': {exc}") from exc
+        raise TaggingError(tr("Could not read the cover of '{file}': {error}", file=path.name, error=exc)) from exc
     return None
 
 
@@ -440,12 +441,12 @@ def embed_lyrics(path: Path, lyrics: str) -> None:
             audio.save()
 
         else:
-            raise TaggingError(f"Unsupported file type: {ext}")
+            raise TaggingError(tr("Unsupported file type: {type}", type=ext))
 
     except TaggingError:
         raise
     except (MutagenError, OSError, ValueError) as exc:
-        raise TaggingError(f"Could not write lyrics to '{path.name}': {exc}") from exc
+        raise TaggingError(tr("Could not write lyrics to '{file}': {error}", file=path.name, error=exc)) from exc
 
     if config.get("settings", "write_sidecar_lrc", False):
         write_sidecar(path, lyrics)
@@ -461,12 +462,12 @@ def write_isrcs(path: Path, isrcs: list[str]) -> list[str]:
     Returns the ISRCs written; raises TaggingError.
     """
     if not isrcs:
-        raise ValueError("no ISRC to write")
+        raise ValueError(tr("no ISRC to write"))
     existing = read_metadata(path)
     if existing.error:
-        raise TaggingError(f"Could not read '{path.name}': {existing.error}")
+        raise TaggingError(tr("Could not read '{file}': {error}", file=path.name, error=existing.error))
     if existing.isrc:
-        raise TaggingError(f"'{path.name}' already has the ISRC {existing.isrc}; left alone.")
+        raise TaggingError(tr("'{file}' already has the ISRC {isrc}; left alone.", file=path.name, isrc=existing.isrc))
     ext = path.suffix.lower()
     try:
         audio = _open_audio(path)
@@ -487,11 +488,11 @@ def write_isrcs(path: Path, isrcs: list[str]) -> list[str]:
             audio[MP4_ISRC_KEY] = [MP4FreeForm(code.encode("utf-8")) for code in values]
             audio.save()
         else:
-            raise TaggingError(f"Unsupported file type: {ext}")
+            raise TaggingError(tr("Unsupported file type: {type}", type=ext))
     except TaggingError:
         raise
     except (MutagenError, OSError, ValueError) as exc:
-        raise TaggingError(f"Could not write the ISRC to '{path.name}': {exc}") from exc
+        raise TaggingError(tr("Could not write the ISRC to '{file}': {error}", file=path.name, error=exc)) from exc
     return values
 
 
@@ -523,12 +524,12 @@ def delete_lyrics(path: Path) -> None:
                 audio.save()
 
         else:
-            raise TaggingError(f"Unsupported file type: {ext}")
+            raise TaggingError(tr("Unsupported file type: {type}", type=ext))
 
     except TaggingError:
         raise
     except (MutagenError, OSError, ValueError) as exc:
-        raise TaggingError(f"Could not remove lyrics from '{path.name}': {exc}") from exc
+        raise TaggingError(tr("Could not remove lyrics from '{file}': {error}", file=path.name, error=exc)) from exc
 
 
 def sidecar_path(path: Path) -> Path:
@@ -554,7 +555,7 @@ def write_sidecar(path: Path, lyrics: str) -> Path:
         sidecar.write_text(lyrics, encoding="utf-8")
     except OSError as exc:
         raise SidecarError(
-            f"Lyrics embedded, but the sidecar '{sidecar.name}' could not be written: {exc}"
+            tr("Lyrics embedded, but the sidecar '{file}' could not be written: {error}", file=sidecar.name, error=exc)
         ) from exc
     return sidecar
 
@@ -566,5 +567,5 @@ def delete_sidecar(path: Path) -> bool:
             sidecar.unlink()
             return True
     except OSError as exc:
-        raise TaggingError(f"Could not remove sidecar '{sidecar.name}': {exc}") from exc
+        raise TaggingError(tr("Could not remove the sidecar '{file}': {error}", file=sidecar.name, error=exc)) from exc
     return False

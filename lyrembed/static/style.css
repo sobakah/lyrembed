@@ -28,6 +28,16 @@
 .p-LRCLIB { background: var(--lrclib-bg); color: var(--lrclib-fg); }
 .p-NETEASE { background: var(--netease-bg); color: var(--netease-fg); }
 
+/* Three actions with words, in German longer ones: the steps make room for them
+   instead of lying under them, and on a narrower window only the icons stay. */
+@media (min-width: 961px) {
+  .topbar { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+}
+@media (max-width: 1160px) {
+  .topbar-end .btn:not(.btn-primary) { width: 34px; padding: 0; }
+  .topbar-end .btn:not(.btn-primary) .btn-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+}
+
 .path { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
 
 /* library table */

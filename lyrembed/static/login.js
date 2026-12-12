@@ -1,6 +1,8 @@
 // The login page of server mode with lyrembed's own password (no proxy in
 // front). The password goes as JSON, like every POST to lyrembed; the answer
 // sets the session cookie, and the page itself is at "/".
+import { tr } from '/static/i18n.js';
+
 const form = document.getElementById('login');
 const message = document.getElementById('message');
 
@@ -15,7 +17,7 @@ form.addEventListener('submit', async (event) => {
       body: JSON.stringify({ password: document.getElementById('password').value }),
     });
   } catch {
-    message.textContent = "lyrembed doesn't answer.";
+    message.textContent = tr("lyrembed doesn't answer.");
     message.hidden = false;
     return;
   }
@@ -24,6 +26,6 @@ form.addEventListener('submit', async (event) => {
     return;
   }
   const answer = await response.json().catch(() => ({}));
-  message.textContent = answer.error || `Logging in didn't work (${response.status}).`;
+  message.textContent = answer.error || tr("Logging in didn't work ({status}).", { status: response.status });
   message.hidden = false;
 });

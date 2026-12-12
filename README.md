@@ -280,6 +280,7 @@ An invalid file found on the search paths produces a warning and the defaults ar
 | `search_cache_entries` | How many past searches to keep in memory for the session |
 | `prefer_synced` | `true` (default) ranks synced lyrics above plain ones, also above an exact match with plain lyrics only; `false` puts the exact match first |
 | `prefer_latin` | `true` ranks romanized versions first; `false` (default) leaves the script out of the ranking |
+| `language` | `system` (default): the system's language, in server mode the browser's; or `en`, `de` |
 | `sort_by_tags` | `true` orders by disc/track number; `false` uses natural filename order (`Track 2` before `Track 10`) |
 | `write_sidecar_lrc` | Also write a companion `.lrc` next to each track |
 | `id3_v2_version` | ID3v2 version for MP3s that have no tag yet: `4` (default) or `3` for players that only read ID3v2.3. Existing tags keep their version |

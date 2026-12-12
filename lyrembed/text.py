@@ -8,6 +8,7 @@ import unicodedata
 from functools import lru_cache
 
 from . import config
+from .i18n import mark
 
 # Accepts [m:ss], [mm:ss.xx], [mmm:ss:xx] and repeated timestamps on one line.
 TIMESTAMP_REGEX = re.compile(r"^(\s*(?:\[\d{1,3}:\d{2}(?:[.:]\d{1,3})?\]\s*)+)(.*)$")
@@ -367,10 +368,10 @@ UNROMANIZED = "unromanized"
 # (thoe) came out 'etho' and a line as one word. Left as written until a
 # romanizer that segments words is available.
 _UNROMANIZED_SCRIPTS = (
-    ("Thai", ((0x0E00, 0x0E7F),)),
-    ("Lao", ((0x0E80, 0x0EFF),)),
-    ("Burmese", ((0x1000, 0x109F), (0xA9E0, 0xA9FF), (0xAA60, 0xAA7F))),
-    ("Khmer", ((0x1780, 0x17FF), (0x19E0, 0x19FF))),
+    (mark("Thai"), ((0x0E00, 0x0E7F),)),
+    (mark("Lao"), ((0x0E80, 0x0EFF),)),
+    (mark("Burmese"), ((0x1000, 0x109F), (0xA9E0, 0xA9FF), (0xAA60, 0xAA7F))),
+    (mark("Khmer"), ((0x1780, 0x17FF), (0x19E0, 0x19FF))),
 )
 
 
@@ -730,14 +731,15 @@ def romanize_single_segment(segment: str, lang: str) -> str:
 
 
 # --- romanization ------------------------------------------------------------
+# key -> (label, to be translated when shown; available(); package)
 ROMANIZERS = {
-    "mixed": ("Mixed scripts (detect per segment)",
+    "mixed": (mark("Mixed scripts (detect per segment)"),
               lambda: HAS_KOREAN or HAS_KAKASI or HAS_PYPINYIN or HAS_JYUTPING, "—"),
-    "ko": ("Korean (Hangul → Romaja)", lambda: HAS_KOREAN, "korean-romanizer"),
-    "ja": ("Japanese (Kanji/Kana → Rōmaji)", lambda: HAS_KAKASI, "pykakasi"),
-    "zh": ("Mandarin (Hanzi → Pīnyīn)", lambda: HAS_PYPINYIN, "pypinyin"),
-    "yue": ("Cantonese (Hanzi → Jyutping)", lambda: HAS_JYUTPING, "ToJyutping"),
-    "any": ("Universal (anyascii)", lambda: HAS_ANYASCII, "anyascii"),
+    "ko": (mark("Korean (Hangul → Romaja)"), lambda: HAS_KOREAN, "korean-romanizer"),
+    "ja": (mark("Japanese (Kanji/Kana → Rōmaji)"), lambda: HAS_KAKASI, "pykakasi"),
+    "zh": (mark("Mandarin (Hanzi → Pīnyīn)"), lambda: HAS_PYPINYIN, "pypinyin"),
+    "yue": (mark("Cantonese (Hanzi → Jyutping)"), lambda: HAS_JYUTPING, "ToJyutping"),
+    "any": (mark("Universal (anyascii)"), lambda: HAS_ANYASCII, "anyascii"),
 }
 
 

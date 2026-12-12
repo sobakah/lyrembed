@@ -10,8 +10,9 @@ import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import batch, config, core, providers, tagging, text, ui
+from . import batch, config, core, i18n, providers, tagging, text, ui
 from .config import __version__
+from .i18n import tr, trn
 from .tagging import MetadataCache
 
 
@@ -24,7 +25,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="lyrembed romanize --stdio romanizes lyrics for display in another program "
                "(see lyrembed romanize --help).",
     )
-    parser.add_argument("path", nargs="?", help="music directory (default: current directory)")
+    parser.add_argument("path", nargs="?", help="music folder (default: the current folder)")
     parser.add_argument("--version", action="version", version=f"lyrembed {__version__}")
     parser.add_argument("-c", "--config", type=Path, metavar="FILE", help="use this config file instead of the search paths")
     parser.add_argument("--list-aliases", action="store_true",
@@ -186,9 +187,11 @@ def print_aliases() -> None:
     builtin = config.builtin_aliases()
     user = config.CONFIG.get("aliases") or []
     groups = config.alias_groups()
-    print(f"Built-in: {len(builtin)} groups from {config.builtin_aliases_path()}")
-    print(f"Yours:    {len(user)} groups from {config.CONFIG.get('_source', 'built-in defaults')}")
-    print(f"In effect: {len(groups)} groups\n")
+    print(trn("Built-in: {n} group from {file}", "Built-in: {n} groups from {file}", len(builtin),
+              file=config.builtin_aliases_path()))
+    print(trn("Yours: {n} group from {file}", "Yours: {n} groups from {file}", len(user),
+              file=config.CONFIG.get("_source", "built-in defaults")))
+    print(trn("In effect: {n} group", "In effect: {n} groups", len(groups)) + "\n")
     for group in groups:
         print("  " + " = ".join(group))
 
@@ -225,7 +228,7 @@ def _serve_network(args: argparse.Namespace) -> int:
     try:
         return web.serve_network(mode, start)
     except OSError as exc:
-        ui.error(f"Cannot listen at {args.listen}: {exc.strerror or exc}")
+        ui.error(tr("Cannot listen at {address}: {error}", address=args.listen, error=exc.strerror or exc))
         return 2
 
 
@@ -261,7 +264,7 @@ def _restart(port: int, token: str) -> None:
     from . import selfupdate
 
     argv = selfupdate.restart_argv()
-    ui.info("Starting the new lyrembed...")
+    ui.info(tr("Starting the new lyrembed…"))
     sys.stdout.flush()
     sys.stderr.flush()
     os.environ[RESTART_ENV] = f"{port}:{token}"
@@ -269,7 +272,7 @@ def _restart(port: int, token: str) -> None:
         os.execvp(argv[0], argv)
     except OSError as exc:
         os.environ.pop(RESTART_ENV, None)
-        ui.error(f"Could not start the new lyrembed ({exc}); start it again yourself.")
+        ui.error(tr("Could not start the new lyrembed ({error}); start it again yourself.", error=exc))
 
 
 def _desktop_entry(install: bool) -> int:
@@ -278,12 +281,13 @@ def _desktop_entry(install: bool) -> int:
     try:
         if install:
             entry, icon, command = desktop.install()
-            ui.success(f"Added lyrembed to the app menu: {entry}")
-            ui.info(f"It starts: {' '.join(command)}")
-            ui.info("Run this again after installing lyrembed elsewhere (pipx, another checkout).")
+            ui.success(tr("Added lyrembed to the app menu: {file}", file=entry))
+            ui.info(tr("It starts: {command}", command=" ".join(command)))
+            ui.info(tr("Run this again after installing lyrembed elsewhere (pipx, another checkout)."))
         else:
             removed = desktop.remove()
-            ui.success("Removed: " + ", ".join(str(p) for p in removed) if removed else "There was no app-menu entry.")
+            ui.success(tr("Removed: {files}", files=", ".join(str(p) for p in removed)) if removed
+                       else tr("There was no app-menu entry."))
     except desktop.DesktopError as exc:
         ui.error(str(exc))
         return 2
@@ -302,16 +306,17 @@ def _dbus_service(install: bool) -> int:
     try:
         if install:
             path, command, unreloaded = dbus_service.install_service_file()
-            ui.success(f"The session bus starts lyrembed for {dbus_service.BUS_NAME}: {path}")
-            ui.info(f"It starts: {' '.join(command)} --dbus")
+            ui.success(tr("The session bus starts lyrembed for {name}: {file}", name=dbus_service.BUS_NAME, file=path))
+            ui.info(tr("It starts: {command}", command=" ".join([*command, "--dbus"])))
             if unreloaded:
-                ui.warn(f"Could not tell the bus to read it ({unreloaded}); it does at the next login.")
-            ui.info("Run this again after installing lyrembed elsewhere (pipx, another checkout).")
+                ui.warn(tr("Could not tell the bus to read it ({error}); it does at the next login.", error=unreloaded))
+            ui.info(tr("Run this again after installing lyrembed elsewhere (pipx, another checkout)."))
         else:
             removed = dbus_service.remove_service_file()
-            ui.success(f"Removed: {removed}" if removed else "There was no D-Bus service file.")
+            ui.success(tr("Removed: {files}", files=removed) if removed else tr("There was no D-Bus service file."))
     except OSError as exc:
-        ui.error(f"Could not {'write' if install else 'remove'} the D-Bus service file: {exc}")
+        ui.error(tr("Could not write the D-Bus service file: {error}", error=exc) if install
+                 else tr("Could not remove the D-Bus service file: {error}", error=exc))
         return 2
     return 0
 
@@ -374,8 +379,14 @@ def main(argv: list[str] | None = None) -> int:
 
         return dbus_service.serve()
 
+    # Not for the interfaces above: programs read those, in English.
+    i18n.set_default(i18n.choose(i18n.SYSTEM, i18n.environment()))
     try:
         loaded, warnings = config.load_config(args.config)
+        chosen = i18n.choose(loaded.get("settings", {}).get("language", ""), i18n.environment())
+        if chosen != i18n.language():
+            i18n.set_default(chosen)
+            _, warnings = config.load_config(args.config)  # again, for warnings in that language
     except config.ConfigError as exc:
         ui.error(str(exc))
         return 2
@@ -396,7 +407,7 @@ def main(argv: list[str] | None = None) -> int:
     ui.apply_color_settings()
 
     for message in warnings:
-        ui.warn(f"Warning: {message}")
+        ui.warn(tr("Warning: {message}", message=message))
     if args.list_aliases:
         print_aliases()
         return 0
@@ -411,8 +422,8 @@ def main(argv: list[str] | None = None) -> int:
         - set(tagging.SUPPORTED_EXTENSIONS)
     )
     if unsupported:
-        ui.warn(f"Warning: cannot tag {', '.join(unsupported)} - ignored in "
-                f"settings.supported_extensions (supported: {', '.join(tagging.SUPPORTED_EXTENSIONS)}).")
+        ui.warn(tr("Warning: cannot tag {types} - ignored in settings.supported_extensions (supported: {supported}).",
+                   types=", ".join(unsupported), supported=", ".join(tagging.SUPPORTED_EXTENSIONS)))
 
     cache = MetadataCache()
 
@@ -434,7 +445,7 @@ def main(argv: list[str] | None = None) -> int:
         return batch.run_batch(core.sort_files(files, cache), base_dir, cache,
                                overwrite=args.overwrite, dry_run=args.dry_run)
     except KeyboardInterrupt:
-        print("\n\nProgram aborted by user.")
+        print("\n\n" + tr("Program aborted by user."))
         return 130
     finally:
         providers.close_session()

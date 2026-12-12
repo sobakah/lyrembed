@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import __version__
+from .i18n import tr
 
 NAME = "lyrembed"
 REPO = "https://github.com/sobakah/lyrembed.git"
@@ -50,21 +51,21 @@ def latest(timeout: float = 30) -> str:
     """The newest release tag (x.y.z) of lyrembed's repository."""
     git = shutil.which("git")
     if git is None:
-        raise UpdateError("git isn't installed")
+        raise UpdateError(tr("git isn't installed"))
     try:
         result = subprocess.run([git, "-c", "core.askPass=", "ls-remote", "--tags", "--refs", REPO],
                                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout,
                                 env=_git_env(), start_new_session=True)
     except subprocess.TimeoutExpired:
-        raise UpdateError("GitHub didn't answer") from None
+        raise UpdateError(tr("GitHub didn't answer")) from None
     except OSError as exc:
-        raise UpdateError(f"git didn't start: {exc}") from None
+        raise UpdateError(tr("git didn't start: {error}", error=exc)) from None
     if result.returncode != 0:
-        last = (result.stderr.strip().splitlines() or [f"git ended with code {result.returncode}"])[-1]
+        last = (result.stderr.strip().splitlines() or [tr("git ended with code {code}", code=result.returncode)])[-1]
         raise UpdateError(last.removeprefix("fatal: "))
     tags = [tuple(int(n) for n in m.groups()) for line in result.stdout.splitlines() if (m := _TAG.search(line))]
     if not tags:
-        raise UpdateError("no releases found")
+        raise UpdateError(tr("no releases found"))
     return ".".join(map(str, max(tags)))
 
 
@@ -125,7 +126,7 @@ def install(argv: list[str], log: Path, timeout: float = 900) -> tuple[int, str]
         result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                                 timeout=timeout, env=_git_env(), start_new_session=True)
     except subprocess.TimeoutExpired:
-        return 124, f"stopped after {timeout:.0f} seconds"
+        return 124, tr("stopped after {seconds} seconds", seconds=f"{timeout:.0f}")
     except OSError as exc:
         return 127, str(exc)
     out = (result.stdout + result.stderr).strip()
@@ -133,7 +134,7 @@ def install(argv: list[str], log: Path, timeout: float = 900) -> tuple[int, str]
         log.parent.mkdir(parents=True, exist_ok=True)
         log.write_text(f"$ {shlex.join(argv)}\n{out}\n", encoding="utf-8")
     except OSError as exc:
-        out += f"\n(could not keep this in {log}: {exc})"
+        out += "\n" + tr("(could not keep this in {file}: {error})", file=log, error=exc)
     return result.returncode, "\n".join(out.splitlines()[-6:])
 
 

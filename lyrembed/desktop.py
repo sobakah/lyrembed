@@ -15,7 +15,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import container
+from . import container, i18n
+from .i18n import mark, tr
 
 ICON_SOURCE = Path(__file__).with_name("static") / "icon.svg"
 ENTRY_NAME = "lyrembed.desktop"
@@ -69,14 +70,30 @@ def exec_argument(argument: str) -> str:
     return argument.replace("\\", "\\\\").replace("%", "%%")
 
 
+# The entry's texts, by their key; each is also written in the languages
+# lyrembed has, and the desktop takes its own.
+_TEXTS = {
+    "GenericName": mark("Lyrics editor"),
+    "Comment": mark("Search, check and embed synchronized lyrics in your music files"),
+    # Words to find lyrembed with in the app menu's search, each with ";".
+    "Keywords": mark("lyrics;lrc;karaoke;romanization;synced;"),
+}
+
+
+def _in_every_language(key: str) -> list[str]:
+    text = _TEXTS[key]
+    translated = {code: i18n.catalogue(code).messages.get(text) for code in i18n.languages()}
+    return [f"{key}={text}"] + [f"{key}[{code}]={found[0]}" for code, found in translated.items() if found]
+
+
 def entry_text(command: list[str], icon: Path) -> str:
     exec_line = " ".join(exec_argument(a) for a in command) + " %f"
     return "\n".join([
         "[Desktop Entry]",
         "Type=Application",
         "Name=lyrembed",
-        "GenericName=Lyrics editor",
-        "Comment=Search, check and embed synchronized lyrics in your music files",
+        *_in_every_language("GenericName"),
+        *_in_every_language("Comment"),
         f"Exec={exec_line}",
         f"Icon={icon}",
         # The page opens in the browser; a terminal would only show its address.
@@ -85,7 +102,7 @@ def entry_text(command: list[str], icon: Path) -> str:
         # keep turning until it times out.
         "StartupNotify=false",
         "Categories=AudioVideo;Audio;",
-        "Keywords=lyrics;lrc;karaoke;romanization;synced;",
+        *_in_every_language("Keywords"),
         "",
     ])
 
@@ -103,7 +120,7 @@ def _refresh(applications: Path) -> None:
 def install() -> tuple[Path, Path, list[str]]:
     """Write the icon and the entry; returns their paths and the command."""
     if not supported():
-        raise DesktopError("App-menu entries are written for Linux and BSD desktops only.")
+        raise DesktopError(tr("App-menu entries are written for Linux and BSD desktops only."))
     # In a toolbox or distrobox the desktop reads the entry on the host.
     command = container.on_host(launch_command())
     entry, icon = entry_path(), icon_path()
@@ -113,7 +130,7 @@ def install() -> tuple[Path, Path, list[str]]:
         entry.parent.mkdir(parents=True, exist_ok=True)
         entry.write_text(entry_text(command, icon), encoding="utf-8")
     except OSError as exc:
-        raise DesktopError(f"Could not write the app-menu entry: {exc}") from exc
+        raise DesktopError(tr("Could not write the app-menu entry: {error}", error=exc)) from exc
     _refresh(entry.parent)
     return entry, icon, command
 
@@ -128,7 +145,7 @@ def remove() -> list[Path]:
         except FileNotFoundError:
             continue
         except OSError as exc:
-            raise DesktopError(f"Could not remove '{path}': {exc}") from exc
+            raise DesktopError(tr("Could not remove '{file}': {error}", file=path, error=exc)) from exc
     if removed:
         _refresh(entry_path().parent)
     return removed

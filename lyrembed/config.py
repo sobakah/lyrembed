@@ -12,6 +12,9 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+from . import i18n
+from .i18n import mark, tr
+
 log = logging.getLogger(__name__)
 
 __version__ = "1.3.0"
@@ -57,6 +60,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "musicbrainz_url": "https://musicbrainz.org/ws/2",
     },
     "settings": {
+        "language": i18n.SYSTEM,
         "supported_extensions": [".flac", ".mp3", ".ogg", ".opus", ".m4a"],
         "non_latin_ratio_threshold": 0.1,
         "max_search_depth": 3,
@@ -84,7 +88,7 @@ SETTING_HELP: dict[str, Any] = {
         "lyrembed/aliases.json (groups sharing a name are merged). Each group lists "
         "names of one artist, e.g. [[\"Hoshino Gen\", \"星野源\"]]."
     ),
-    "cleaning": {
+    "cleaning": mark({
         "feature_regex": "Removes '(feat. X)' / '[ft. X]' from titles and artists before searching.",
         "trailing_feature_regex": "Removes a trailing ' feat. X' without brackets.",
         "korean_bracket_regex": "Removes bracketed Korean subtitles, e.g. 'Love Scenario (사랑을 했다)'.",
@@ -95,8 +99,8 @@ SETTING_HELP: dict[str, Any] = {
             "true removes everything in (...) and [...] from title, artist and album "
             "before searching, e.g. member lists: 'Group (\"A\", \"B\")'. Also drops '(Live)'."
         ),
-    },
-    "api": {
+    }),
+    "api": mark({
         "lrclib_url": "LRCLIB API base URL.",
         "netease_search_url": "NetEase search endpoint.",
         "netease_lyric_url": "NetEase lyrics endpoint.",
@@ -136,11 +140,15 @@ SETTING_HELP: dict[str, Any] = {
             "MusicBrainz recording ID (Picard). One extra request per track, at most one per second."
         ),
         "musicbrainz_url": "MusicBrainz API base URL.",
-    },
-    "settings": {
+    }),
+    "settings": mark({
+        "language": (
+            "The language of the page and of the messages in the terminal. \"system\" follows the system's "
+            "(in server mode the browser's); a code such as \"en\" or \"de\" chooses one."
+        ),
         "supported_extensions": "File types to scan; can only narrow the five supported ones.",
         "non_latin_ratio_threshold": "Share of lyric lines with non-Latin letters above which lyrics count as original script (0.1 = 10%).",
-        "max_search_depth": "Directory levels to scan below the start folder.",
+        "max_search_depth": "Folder levels to scan below the start folder.",
         "max_file_count": "Stop the scan above this many files; 0 = no limit.",
         "search_cache_entries": "Searches kept in memory per session.",
         "prefer_latin": "true ranks romanized lyrics first; false leaves the script out of the ranking.",
@@ -170,7 +178,66 @@ SETTING_HELP: dict[str, Any] = {
             "through git), and offer to update it with pipx. Settings has a button to look right away. "
             "Batch mode never looks."
         ),
-    },
+    }),
+}
+
+# Each setting's name on the settings page.
+SETTING_NAMES: dict[str, dict[str, str]] = {
+    "cleaning": mark({
+        "feature_regex": "Feature regex",
+        "trailing_feature_regex": "Trailing feature regex",
+        "korean_bracket_regex": "Korean bracket regex",
+        "japanese_bracket_regex": "Japanese bracket regex",
+        "chinese_bracket_regex": "Chinese bracket regex",
+        "ignore_words_artist_match": "Ignore words artist match",
+        "strip_all_brackets": "Strip all brackets",
+    }),
+    "api": mark({
+        "lrclib_url": "LRCLIB URL",
+        "netease_search_url": "NetEase search URL",
+        "netease_lyric_url": "NetEase lyric URL",
+        "qqmusic_search_url": "QQ Music search URL",
+        "qqmusic_lyric_url": "QQ Music lyric URL",
+        "megalobiz_url": "Megalobiz URL",
+        "megalobiz_api_key": "Megalobiz API key",
+        "timeout_seconds": "Timeout seconds",
+        "netease_search_limit": "NetEase search limit",
+        "max_workers": "Max workers",
+        "retry_total": "Retry total",
+        "retry_backoff": "Retry backoff",
+        "duration_tolerance_seconds": "Duration tolerance seconds",
+        "syncedlyrics_timeout_seconds": "syncedlyrics timeout seconds",
+        "syncedlyrics_as_fallback": "syncedlyrics as fallback",
+        "syncedlyrics_providers": "syncedlyrics providers",
+        "batch_delay_seconds": "Batch delay seconds",
+        "enable_lrclib": "Enable LRCLIB",
+        "enable_netease": "Enable NetEase",
+        "enable_qqmusic": "Enable QQ Music",
+        "enable_megalobiz": "Enable Megalobiz",
+        "enable_syncedlyrics": "Enable syncedlyrics",
+        "enable_musicbrainz": "Enable MusicBrainz",
+        "musicbrainz_url": "MusicBrainz URL",
+    }),
+    "settings": mark({
+        "language": "Language",
+        "supported_extensions": "Supported extensions",
+        "non_latin_ratio_threshold": "Non-Latin ratio threshold",
+        "max_search_depth": "Max search depth",
+        "max_file_count": "Max file count",
+        "search_cache_entries": "Search cache entries",
+        "prefer_latin": "Prefer Latin",
+        "prefer_synced": "Prefer synced",
+        "sort_by_tags": "Sort by tags",
+        "write_sidecar_lrc": "Write sidecar .lrc",
+        "id3_v2_version": "ID3v2 version",
+        "uslt_language": "USLT language",
+        "romanization_layout": "Romanization layout",
+        "auto_romanize": "Auto romanize",
+        "prefer_album_artist": "Prefer album artist",
+        "search_all_aliases": "Search all aliases",
+        "color": "Colour",
+        "check_for_updates": "Check for updates",
+    }),
 }
 
 EXAMPLE_ABOUT = [
@@ -325,6 +392,7 @@ _MINIMUMS: dict[tuple[str, str], float] = {
     ("settings", "search_cache_entries"): 1,
 }
 _CHOICES: dict[tuple[str, str], tuple] = {
+    ("settings", "language"): (i18n.SYSTEM, *i18n.languages()),
     ("settings", "color"): ("auto", "always", "never", "on", "off", "true", "false", "1", "0"),
     ("settings", "romanization_layout"): ("replace", "below"),
     ("settings", "id3_v2_version"): (3, 4),
@@ -340,23 +408,23 @@ def _out_of_range(section: str, key: str, value: Any) -> str | None:
     """Why a value of the right type cannot be used, or None."""
     minimum = _MINIMUMS.get((section, key))
     if minimum is not None and value < minimum:
-        return f"must be at least {minimum}"
+        return tr("must be at least {number}", number=minimum)
     maximum = _MAXIMUMS.get((section, key))
     if maximum is not None and value > maximum:
-        return f"must be at most {maximum}"
+        return tr("must be at most {number}", number=maximum)
     if section == "cleaning" and key.endswith("_regex") and value:
         # A broken pattern used to be skipped without a word when cleaning.
         try:
             re.compile(value)
         except re.error as exc:
-            return f"is not a valid regular expression ({exc})"
+            return tr("is not a valid regular expression ({error})", error=exc)
     if (section, key) == ("settings", "uslt_language") and not re.fullmatch(r"[A-Za-z]{3}", value):
-        return "must be a three-letter language code such as 'eng' or 'jpn'"
+        return tr("must be a three-letter language code such as 'eng' or 'jpn'")
     choices = _CHOICES.get((section, key))
     if choices is not None:
         normalized = value.lower() if isinstance(value, str) else value
-        if normalized not in choices:
-            return "must be one of " + ", ".join(repr(c) for c in choices)
+        if value not in choices and normalized not in choices:
+            return tr("must be one of {values}", values=", ".join(repr(c) for c in choices))
     return None
 
 
@@ -397,42 +465,40 @@ def _validate(merged: dict, user: dict, source: Path) -> list[str]:
     warnings: list[str] = []
     for section, values in user.items():
         if section not in DEFAULT_CONFIG:
-            warnings.append(f"{source}: unknown section '{section}' is ignored.")
+            warnings.append(tr("{file}: unknown section '{section}' is ignored.", file=source, section=section))
             continue
         default_section = DEFAULT_CONFIG[section]
         if not _matches_type(values, default_section):
-            warnings.append(f"{source}: '{section}' has the wrong type, using the defaults.")
+            warnings.append(tr("{file}: '{section}' has the wrong type, using the defaults.",
+                               file=source, section=section))
             merged[section] = copy.deepcopy(default_section)
             continue
         if section == "aliases":
             invalid = _invalid_alias_groups(values)
             if invalid:
-                warnings.append(
-                    f"{source}: 'aliases' must be a list of groups such as "
-                    f"[[\"BTS\", \"Bangtan Boys\"]]; ignoring {', '.join(invalid)}."
-                )
+                warnings.append(tr(
+                    "{file}: 'aliases' must be a list of groups such as "
+                    "[[\"BTS\", \"Bangtan Boys\"]]; ignoring {groups}.", file=source, groups=", ".join(invalid)))
                 merged[section] = [group for group in values if not _invalid_alias_groups([group])]
             continue
         if not isinstance(default_section, dict):
             continue
         for key, value in values.items():
+            names = {"file": source, "setting": f"{section}.{key}"}
             if (section, key) in _RETIRED:
-                warnings.append(f"{source}: '{section}.{key}' belonged to the terminal menus, which the "
-                                f"browser page replaced; it does nothing now and can be removed.")
+                warnings.append(tr("{file}: '{setting}' belonged to the terminal menus, which the browser page "
+                                   "replaced; it does nothing now and can be removed.", **names))
             elif key not in default_section:
-                warnings.append(f"{source}: unknown key '{section}.{key}' is ignored.")
+                warnings.append(tr("{file}: unknown key '{setting}' is ignored.", **names))
             elif not _matches_type(value, default_section[key]):
                 expected = type(default_section[key]).__name__
-                warnings.append(
-                    f"{source}: '{section}.{key}' should be of type {expected}, "
-                    f"using the default {default_section[key]!r}."
-                )
+                warnings.append(tr("{file}: '{setting}' should be of type {type}, using the default {default}.",
+                                   type=expected, default=repr(default_section[key]), **names))
                 merged[section][key] = copy.deepcopy(default_section[key])
             elif (problem := _out_of_range(section, key, value)) is not None:
-                warnings.append(
-                    f"{source}: '{section}.{key}' {problem}, "
-                    f"using the default {default_section[key]!r}."
-                )
+                # Translators: {problem} is one of "must be at least 1", "must be one of …" and the like.
+                warnings.append(tr("{file}: '{setting}' {problem}, using the default {default}.",
+                                   problem=problem, default=repr(default_section[key]), **names))
                 merged[section][key] = copy.deepcopy(default_section[key])
     return warnings
 
@@ -442,9 +508,9 @@ def _read(path: Path) -> dict:
         with open(path, "r", encoding="utf-8") as handle:
             loaded = json.load(handle)
     except (OSError, json.JSONDecodeError) as exc:
-        raise ConfigError(f"Configuration file '{path}' is invalid: {exc}") from exc
+        raise ConfigError(tr("Configuration file '{file}' is invalid: {error}", file=path, error=exc)) from exc
     if not isinstance(loaded, dict):
-        raise ConfigError(f"Configuration file '{path}' is not a JSON object.")
+        raise ConfigError(tr("Configuration file '{file}' is not a JSON object.", file=path))
     return _strip_comments(loaded)
 
 
@@ -458,7 +524,7 @@ def load_config(explicit_path: Path | None = None) -> tuple[dict, list[str]]:
     """
     if explicit_path is not None:
         if not explicit_path.is_file():
-            raise ConfigError(f"Config file not found: {explicit_path}")
+            raise ConfigError(tr("Config file not found: {file}", file=explicit_path))
         loaded = _read(explicit_path)
         merged = _deep_merge(DEFAULT_CONFIG, loaded)
         warnings = _validate(merged, loaded, explicit_path)
@@ -472,7 +538,7 @@ def load_config(explicit_path: Path | None = None) -> tuple[dict, list[str]]:
         try:
             loaded = _read(path)
         except ConfigError as exc:
-            warnings.append(f"{exc} Using defaults.")
+            warnings.append(tr("{problem} Using the defaults.", problem=exc))
             continue
         merged = _deep_merge(DEFAULT_CONFIG, loaded)
         warnings += _validate(merged, loaded, path)
@@ -518,10 +584,10 @@ def setting_problem(section: str, key: str, value: Any) -> str | None:
     load_config applies, so a saved value is never thrown out at the next start."""
     default_section = DEFAULT_CONFIG.get(section)
     if not isinstance(default_section, dict) or key not in default_section:
-        return "is not a setting"
+        return tr("is not a setting")
     default = default_section[key]
     if not _matches_type(value, default):
-        return f"should be of type {type(default).__name__}"
+        return tr("should be of type {type}", type=type(default).__name__)
     return _out_of_range(section, key, value)
 
 
@@ -541,7 +607,7 @@ def save_settings(changes: dict[str, dict[str, Any]], aliases: list | None = Non
     if aliases is not None:
         invalid = _invalid_alias_groups(aliases)
         if invalid:
-            raise ConfigError(f"Alias groups must be lists of names; not {', '.join(invalid)}.")
+            raise ConfigError(tr("Alias groups must be lists of names; not {groups}.", groups=", ".join(invalid)))
 
     path = user_config_path()
     raw: dict = {}
@@ -549,9 +615,9 @@ def save_settings(changes: dict[str, dict[str, Any]], aliases: list | None = Non
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            raise ConfigError(f"'{path}' cannot be read, so it is not overwritten: {exc}") from exc
+            raise ConfigError(tr("'{file}' cannot be read, so it is not overwritten: {error}", file=path, error=exc)) from exc
         if not isinstance(raw, dict):
-            raise ConfigError(f"'{path}' is not a JSON object, so it is not overwritten.")
+            raise ConfigError(tr("'{file}' is not a JSON object, so it is not overwritten.", file=path))
     for section, values in changes.items():
         if not isinstance(raw.get(section), dict):
             raw[section] = {}
@@ -567,7 +633,7 @@ def save_settings(changes: dict[str, dict[str, Any]], aliases: list | None = Non
             path.with_name(path.name + ".bak").write_bytes(path.read_bytes())
         os.replace(temporary, path)
     except OSError as exc:
-        raise ConfigError(f"Could not write '{path}': {exc}") from exc
+        raise ConfigError(tr("Could not write '{file}': {error}", file=path, error=exc)) from exc
 
     for section, values in changes.items():
         CONFIG.setdefault(section, copy.deepcopy(DEFAULT_CONFIG[section])).update(copy.deepcopy(values))

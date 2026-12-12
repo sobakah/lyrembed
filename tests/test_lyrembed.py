@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from lyrembed import config, providers, tagging, text  # noqa: E402
-from lyrembed import batch, core, ui  # noqa: E402
+from lyrembed import batch, core, i18n, ui  # noqa: E402
 from lyrembed.core import natural_key  # noqa: E402
 from lyrembed import selfupdate  # noqa: E402
 
@@ -37,6 +37,18 @@ def not_in_a_container(monkeypatch, tmp_path):
     for name in ("TOOLBOX_ENV", "CONTAINER_ENV", "HOST_ROOT", "OSTREE_BOOTED"):
         monkeypatch.setattr(container, name, tmp_path / f"not-{name.lower()}")
     monkeypatch.delenv("CONTAINER_ID", raising=False)
+
+
+@pytest.fixture(autouse=True)
+def in_english(monkeypatch):
+    """The suite runs alike under every locale: English, unless a test asks
+    for another language. Threads of its own end with the test."""
+    for name in ("LANGUAGE", "LC_ALL", "LC_MESSAGES"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("LANG", "C.UTF-8")
+    yield
+    i18n.set_default("en")
+    i18n.use("")
 
 
 @pytest.fixture
@@ -1785,7 +1797,7 @@ def test_batch_waits_and_retries_a_rate_limited_track(cfg, tmp_path, monkeypatch
     failures = batch.run_batch([track], tmp_path, tagging.MetadataCache(), overwrite=False, dry_run=True)
     out = capsys.readouterr().out
     assert waits == [10.0]
-    assert "limiting requests; waiting 10s" in out and "would apply" in out
+    assert "limiting requests; waiting 10 s" in out and "would apply" in out
     assert failures == 0
 
 
@@ -1993,7 +2005,7 @@ def test_a_stopped_bulk_run_keeps_its_count_and_the_rest_untouched(cfg, tmp_path
 
 def test_folder_problems_are_returned_not_printed(tmp_path, cfg, capsys):
     files, problem = core.check_music_directory(tmp_path / "missing")
-    assert files is None and problem.severe and "does not exist" in problem.message
+    assert files is None and problem.severe and "There is no folder" in problem.message
     files, problem = core.check_music_directory(tmp_path)
     assert files is None and not problem.severe and "No supported music files" in problem.message
     assert capsys.readouterr().out == ""
@@ -2124,8 +2136,8 @@ def test_web_folder_picker_and_unusable_folders(cfg, tmp_path):
     music.mkdir()
     _make_flac(music / "a.flac")
     (tmp_path / ".hidden").mkdir()
-    session = web.WebSession(None, [], tagging.MetadataCache(), problem="Path does not exist: /x")
-    assert session.library()["problem"] == "Path does not exist: /x"
+    session = web.WebSession(None, [], tagging.MetadataCache(), problem="There is no folder /x.")
+    assert session.library()["problem"] == "There is no folder /x."
 
     listing = session.folders(str(tmp_path))
     assert [d["name"] for d in listing["dirs"]] == ["music"]
@@ -2134,7 +2146,7 @@ def test_web_folder_picker_and_unusable_folders(cfg, tmp_path):
 
     with pytest.raises(web.ApiError) as refused:
         session.open_folder(str(tmp_path / "missing"))
-    assert "does not exist" in refused.value.message
+    assert "There is no folder" in refused.value.message
     opened = session.open_folder(str(music))
     assert opened["folder"] == str(music) and len(opened["tracks"]) == 1 and opened["problem"] == ""
 
@@ -5089,3 +5101,241 @@ def test_server_mode_forgets_idle_pages_and_old_runs(cfg, library_root):
     assert list(pages.pages) == [busy.page_id] and finished.ended_at == now
     pages.sweep(now + web.RUN_KEEP + 1)
     assert "r1" not in pages.runs
+
+
+# --- languages ---------------------------------------------------------------
+def _tool():
+    """tools/translations.py as a module."""
+    import importlib.util
+    path = Path(__file__).resolve().parent.parent / "tools" / "translations.py"
+    spec = importlib.util.spec_from_file_location("translations_tool", path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module        # where dataclass looks it up
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_every_text_is_translated():
+    # A new text needs its translations in the same commit: tools/translations.py.
+    assert _tool().problems() == []
+
+
+def test_every_setting_has_a_name_and_an_explanation():
+    offered = {(section, key) for _, keys in web.SETTING_GROUPS for section, key in keys}
+    for section, key in offered:
+        assert config.SETTING_NAMES[section][key] and config.SETTING_HELP[section][key]
+
+
+def test_po_files_are_read_with_plurals_comments_and_long_lines():
+    entries = i18n.parse_po('''msgid ""
+msgstr ""
+"Language: xx\\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\\n"
+
+# a note
+#. Translators: a hint
+#: core.py web.py
+msgid ""
+"One \\"quoted\\" "
+"text"
+msgstr "Ein Text"
+
+#, fuzzy
+#| msgid "{n} song"
+msgid "{n} track"
+msgid_plural "{n} tracks"
+msgstr[0] "{n} Titel"
+msgstr[1] "{n} Titel"
+
+#~ msgid "gone"
+#~ msgstr "weg"
+''')
+    assert i18n.header(entries)["Language"] == "xx"
+    long, plural = entries[1:]
+    assert (long.id, long.strings, long.places) == ('One "quoted" text', ["Ein Text"], ["core.py", "web.py"])
+    assert long.notes == ["a note"] and long.comments == ["Translators: a hint"]
+    assert plural.fuzzy and plural.previous == "{n} song" and plural.plural == "{n} tracks"
+
+
+def test_the_language_follows_the_setting_then_the_system(monkeypatch):
+    for variables, wanted in (
+        ({"LANG": "de_DE.UTF-8"}, ["de_DE"]),
+        ({"LANG": "en_GB.UTF-8", "LC_MESSAGES": "de_AT.UTF-8"}, ["de_AT"]),
+        ({"LANG": "de_DE.UTF-8", "LC_ALL": "C"}, []),
+        ({"LANG": "fr_FR.UTF-8", "LANGUAGE": "fr:de"}, ["fr", "de", "fr_FR"]),
+        ({"LANG": "C.UTF-8", "LANGUAGE": "de"}, []),
+    ):
+        for name in ("LANG", "LC_ALL", "LC_MESSAGES", "LANGUAGE"):
+            monkeypatch.setenv(name, variables.get(name, ""))
+        assert i18n.environment() == wanted, variables
+    assert i18n.accepted("en;q=0.5, de-AT, fr;q=0, *;q=0.1") == ["de-AT", "en"]
+    assert i18n.choose("system", ["de_AT"]) == "de"
+    assert i18n.choose("system", [], ["de-DE", "en"]) == "de"
+    assert i18n.choose("en", ["de_DE"]) == "en"
+    assert i18n.choose("system", ["fr_FR"]) == "en"            # no French catalogue
+    assert i18n.choose("system", ["en_GB"], ["de"]) == "en"    # the system's comes first
+
+
+def test_texts_are_filled_in_and_counted_in_the_language_in_use():
+    one, many = "{n} music file directly in this folder", "{n} music files directly in this folder"
+    assert i18n.trn(one, many, 1) == "1 music file directly in this folder"
+    i18n.use("de")
+    assert i18n.trn(one, many, 1) == "1 Musikdatei direkt in diesem Ordner"
+    assert i18n.trn(one, many, 3) == "3 Musikdateien direkt in diesem Ordner"
+    assert i18n.tr("There is no folder {folder}.", folder="/x{y}") == "Es gibt keinen Ordner /x{y}."
+    assert i18n.tr("not in any catalogue") == "not in any catalogue"
+
+
+def test_a_thread_keeps_the_language_it_was_started_for():
+    i18n.use("de")
+    seen = []
+    for target in (i18n.bound(lambda: seen.append(i18n.language())), lambda: seen.append(i18n.language())):
+        thread = threading.Thread(target=target)
+        thread.start()
+        thread.join()
+    assert seen == ["de", "en"]
+
+
+def test_the_page_comes_in_the_systems_language_or_the_one_set(web_server, cfg, monkeypatch):
+    def page(headers=None):
+        html = _http(web_server, "GET", "/", headers=headers)[1].decode()
+        assert "{{" not in html and "@catalogue@" not in html and "@language@" not in html
+        data = json.loads(re.search(r'<script[^>]*id="catalogue"[^>]*>(.*?)</script>', html, re.S).group(1))
+        language = re.search(r'<html lang="([^"]+)"', html).group(1)
+        assert language == data["language"]
+        return language, data["messages"], html
+    assert page()[:2] == ("en", {})
+    # The environment says nothing (Windows, a container): the browser decides.
+    assert page({"Accept-Language": "de-DE,en;q=0.5"})[0] == "de"
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    language, messages, html = page({"Accept-Language": "en"})
+    assert language == "de" and messages["Settings"] == ["Einstellungen"]
+    assert "<noscript>Die Seite von lyrembed benötigt JavaScript.</noscript>" in html
+    cfg["settings"]["language"] = "en"
+    assert page()[0] == "en"
+
+
+def test_messages_and_settings_come_in_the_pages_language(web_server, cfg, config_home, monkeypatch):
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    response, data = _http(web_server, "POST", "/api/folder", {"path": "/nowhere/at/all"})
+    assert response.status == 400 and "Es gibt keinen Ordner /nowhere/at/all." in json.loads(data)["error"]
+    groups = json.loads(_http(web_server, "GET", "/api/settings")[1])["groups"]
+    language = groups[0]["settings"][0]
+    assert (groups[0]["name"], language["name"], language["value"]) == ("Sprache", "Sprache", "system")
+    assert dict(zip(language["choices"], language["choiceLabels"])) == {
+        "system": "Systemsprache", "en": "English", "de": "Deutsch"}
+    # A choice is saved like any setting and applies to the next request.
+    response, _ = _http(web_server, "POST", "/api/settings",
+                        {"changes": [{"section": "settings", "key": "language", "value": "en"}]})
+    assert response.status == 200 and json.loads(config_home.read_text())["settings"]["language"] == "en"
+    response, data = _http(web_server, "POST", "/api/folder", {"path": "/nowhere/at/all"})
+    assert "There is no folder" in json.loads(data)["error"] and i18n._default == "en"
+
+
+def test_an_unknown_language_in_the_config_file_is_reported(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text('{"settings": {"language": "klingon"}}', encoding="utf-8")
+    merged, [warning] = config.load_config(path)
+    assert merged["settings"]["language"] == "system" and "'system', 'en', 'de'" in warning
+
+
+def test_server_mode_answers_each_browser_in_its_language(password_server, proxied_server, cfg, monkeypatch):
+    monkeypatch.setenv("LANG", "en_GB.UTF-8")      # the server's, not the reader's
+    german = {"Accept-Language": "de"}
+    _, html = _net(password_server, "GET", "/", key="", headers=german)
+    assert 'lang="de"' in html.decode() and "Geben Sie sein Passwort ein" in html.decode()
+    _, html = _net(password_server, "GET", "/", key="")
+    assert 'lang="en"' in html.decode()
+    response, _ = _net(password_server, "GET", "/static/i18n.js", key="")
+    assert response.status == 200                  # the login page needs it before the login
+    page = _page(proxied_server)
+    _, data = _net(proxied_server, "POST", f"{page}/api/folder", {"path": "/"}, headers=german)
+    assert "liegt außerhalb von" in json.loads(data)["error"]
+    cfg["settings"]["language"] = "en"
+    _, data = _net(proxied_server, "POST", f"{page}/api/folder", {"path": "/"}, headers=german)
+    assert "is outside" in json.loads(data)["error"]
+
+
+def test_programs_are_answered_in_english_whatever_the_system_speaks(api_server, cfg, monkeypatch, capsys):
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    cfg["settings"]["language"] = "de"
+    _, answer = _v1(api_server, "POST", "/api/v1/romanize", {"lyrics": "Hello"})
+    assert answer["reason"] == "already Latin"
+    with pytest.raises(SystemExit):
+        cli.main(["romanize", "--help"])
+    assert '"yue"' in capsys.readouterr().out
+    process = subprocess.run([sys.executable, str(Path(cli.__file__).parent.parent / "run.py"), "romanize", "--stdio"],
+                             input='{"id": 1, "lyrics": "Hello"}\n', capture_output=True, text=True, timeout=60)
+    assert json.loads(process.stdout)["reason"] == "already Latin"
+
+
+def test_the_terminal_speaks_the_systems_language(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg"))
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    monkeypatch.setattr(config, "CONFIG", copy.deepcopy(config.DEFAULT_CONFIG))
+    assert cli.main([str(tmp_path / "missing"), "--auto"]) == 2
+    out = capsys.readouterr()
+    assert "Es gibt keinen Ordner" in out.out + out.err
+    chosen = tmp_path / "config.json"
+    chosen.write_text('{"settings": {"language": "en"}}', encoding="utf-8")
+    assert cli.main([str(tmp_path / "missing"), "--auto", "-c", str(chosen)]) == 2
+    out = capsys.readouterr()
+    assert "There is no folder" in out.out + out.err
+
+
+def test_the_line_other_programs_wait_for_stays_english():
+    # cdport and the D-Bus service read the page's address from it.
+    i18n.use("de")
+    assert web.RUNNING_LINE.format(url="x") == "lyrembed is running at x"
+    assert dbus_service._PAGE.search("lyrembed is running at http://127.0.0.1:41877/?token=a")
+
+
+def test_the_app_menu_entry_has_every_language(tmp_path):
+    entry = desktop.entry_text(["lyrembed"], tmp_path / "icon.svg")
+    assert "\nGenericName=Lyrics editor\nGenericName[de]=Liedtext-Editor\n" in entry
+    assert "\nComment=" in entry and "\nComment[de]=" in entry and "\nKeywords[de]=" in entry
+
+
+def test_the_translation_tool_carries_a_reworded_text_over_as_fuzzy():
+    tool = _tool()
+    po = 'msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n\n'
+    old = i18n.parse_po(po + 'msgid "Save the lyrics now"\nmsgstr "Liedtext jetzt speichern"\n\n'
+                             'msgid "Quit"\nmsgstr "Beenden"\n\nmsgid "Gone"\nmsgstr "Weg"\n')
+    texts = {t.id: t for t in (tool.Text("Save the lyrics"), tool.Text("Quit"), tool.Text("{n} track", "{n} tracks"))}
+    again = i18n.parse_po("\n".join(tool.written(e) for e in tool.updated(old, texts)))
+    changed, kept, new = again[1:]
+    assert changed.fuzzy and changed.previous == "Save the lyrics now"
+    assert changed.strings == ["Liedtext jetzt speichern"] and "fuzzy" in tool.wrong(changed)
+    assert kept.strings == ["Beenden"] and not tool.wrong(kept)
+    assert new.strings == ["", ""] and tool.wrong(new) == "isn't translated"
+    new.strings = ["ein Titel", "Titel"]
+    assert "placeholders" in tool.wrong(new)        # the plural lost its number
+    new.strings = ["ein Titel", "{n} Titel"]
+    assert not tool.wrong(new)
+
+
+def test_the_translation_tool_finds_page_texts_left_out(tmp_path):
+    script = tmp_path / "page.js"
+    script.write_text("""// 'Not this comment'
+const a = tr('Save ' + 'it', { x: tr("Inner text") });
+const b = html`<b title="Close this">${open ? tr('Shown') : html`<i>Left out</i>`} ${n} ms</b>`;
+const c = 'flex row', d = /['"]/.test(a), e = 'Saved it all.';
+trn('{n} one', '{n} many', n);
+""", encoding="utf-8")
+    found = _tool().Script(script)
+    assert [t[:2] for t in found.texts] == [("Save it", ""), ("Inner text", ""), ("Shown", ""), ("{n} one", "{n} many")]
+    assert [o.split(": ")[1] for o in found.outside] == ["“Left out”", "“Close this”", "“Saved it all.”"]
+
+
+def test_a_new_language_starts_from_every_text(tmp_path, monkeypatch, capsys):
+    tool = _tool()
+    monkeypatch.setattr(i18n, "FOLDER", tmp_path)
+    monkeypatch.setattr(tool, "ROOT", tmp_path)
+    tool.start("pl", "Polski")
+    tool.update()
+    entries = i18n.parse_po((tmp_path / "pl.po").read_text(encoding="utf-8"))
+    assert len(entries) - 1 == len(tool.source_texts()[0])
+    assert i18n.header(entries)["X-Language-Name"] == "Polski"
+    assert {len(e.strings) for e in entries[1:] if e.plural} == {3}
+    with pytest.raises(tool.Problem, match="already"):
+        tool.start("pl", "Polski")
