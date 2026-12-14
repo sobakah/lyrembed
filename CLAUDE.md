@@ -413,6 +413,26 @@ hard to spot.
 The version lives only in `lyrembed/config.py` (`__version__`); `pyproject.toml` and
 `api.user_agent` take it from there. Then follow the release steps in the shared block above.
 
+### The image on the NAS
+
+lyrembed also runs as a container on the owner's NAS (server mode), from the image `lyrembed`. It
+is built by the `nas-services` repository, beside this one (its CLAUDE.md and `images/`), and the
+NAS doesn't update it by itself. So a release isn't finished with the GitHub release; after it:
+
+```bash
+cd ../nas-services
+images/build.sh lyrembed   # from the highest release tags of the local checkouts
+podman run --rm localhost/lyrembed   # must print the new version
+images/push.sh lyrembed    # to the NAS's registry
+```
+
+Then tell the owner that the project `nas-services` needs a *Redeploy* in the NAS's Docker app:
+that step is the owner's. If the push fails (NAS off, login expired), say so; don't work around
+it. Never push an image built from an unreleased `main`, and never to a public registry: it holds
+the source. A release that changes server mode's options, environment variables, ports or what the
+image must contain also needs a change in `nas-services` (`deploy/compose.yaml`,
+`images/lyrembed/`): name it to the owner instead of changing that repository.
+
 ## Gotchas
 
 - NetEase: after a burst it answers every search with popular songs (or code -462), which looks
